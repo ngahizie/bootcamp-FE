@@ -1,0 +1,109 @@
+import { Suspense, lazy } from 'react'
+import { Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router'
+import { AdminLayout, type AdminNavTab } from '@/components/layout'
+import { LoginPage, RequireAuth, useAuth } from '@/features/auth'
+import { BookingPage } from '@/features/public/BookingPage'
+import { BusinessProfilePage } from '@/features/public/BusinessProfilePage'
+import { TicketPage } from '@/features/ticket/TicketPage'
+import { HomePage } from '@/pages/HomePage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
+
+const AdminDashboardPage = lazy(() =>
+  import('@/features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
+)
+const AdminServicesPage = lazy(() =>
+  import('@/features/admin/AdminServicesPage').then((m) => ({ default: m.AdminServicesPage })),
+)
+const AdminSettingsPage = lazy(() =>
+  import('@/features/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })),
+)
+
+function AdminRouteFallback() {
+  return (
+    <div className="flex min-h-svh items-center justify-center p-6 text-center">
+      <p className="text-muted-foreground text-sm">Memuat halaman admin...</p>
+    </div>
+  )
+}
+
+function TicketRoute() {
+  const { kode } = useParams<{ kode: string }>()
+  return <TicketPage kode={kode} />
+}
+
+function BusinessProfileRoute() {
+  const { slug } = useParams<{ slug: string }>()
+  return <BusinessProfilePage slug={slug} />
+}
+
+function BookingRoute() {
+  const { slug } = useParams<{ slug: string }>()
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const initialServiceId = searchParams.get('service') ?? undefined
+
+  return (
+    <BookingPage
+      slug={slug}
+      initialServiceId={initialServiceId}
+      onBooked={(kodeBooking) => {
+        void navigate(`/ticket/${encodeURIComponent(kodeBooking)}`)
+      }}
+    />
+  )
+}
+
+function AdminServicesRoute() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const handleNavigate = (tab: AdminNavTab) => {
+    const pathMap: Record<AdminNavTab, string> = {
+      antrean: '/admin',
+      layanan: '/admin/services',
+      pengaturan: '/admin/settings',
+    }
+    void navigate(pathMap[tab])
+  }
+
+  const handleLogout = () => {
+    void logout().then(() => {
+      void navigate('/admin/login', { replace: true })
+    })
+  }
+
+  return (
+    <AdminLayout
+      businessName={user?.nama_usaha ?? 'Dashboard Admin'}
+      title="Manajemen Layanan"
+      activeTab="layanan"
+      onNavigate={handleNavigate}
+      onLogout={handleLogout}
+    >
+      <AdminServicesPage />
+    </AdminLayout>
+  )
+}
+
+export function AppRoutes() {
+  return (
+    <Suspense fallback={<AdminRouteFallback />}>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/ticket/:kode" element={<TicketRoute />} />
+
+        <Route path="/admin/login" element={<LoginPage />} />
+        <Route path="/admin" element={<RequireAuth />}>
+          <Route index element={<AdminDashboardPage />} />
+          <Route path="services" element={<AdminServicesRoute />} />
+          <Route path="settings" element={<AdminSettingsPage />} />
+        </Route>
+
+        <Route path="/:slug" element={<BusinessProfileRoute />} />
+        <Route path="/:slug/book" element={<BookingRoute />} />
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
+  )
+}

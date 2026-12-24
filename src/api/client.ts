@@ -3,6 +3,13 @@ import type { ApiEnvelope, ErrorCode } from './types'
 
 export const DEFAULT_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 
+type UnauthorizedHandler = () => void
+let unauthorizedHandler: UnauthorizedHandler | null = null
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  unauthorizedHandler = handler
+}
+
 export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown
   baseUrl?: string
@@ -110,6 +117,14 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   if (!response.ok || payload.success === false) {
+    if (
+      response.status === 401 &&
+      !path.startsWith('/auth/login') &&
+      !path.startsWith('/auth/me')
+    ) {
+      unauthorizedHandler?.()
+    }
+
     if (payload.success === false && payload.error) {
       const code = payload.error.code || 'UNKNOWN_ERROR'
       const fallbackMessage = ERROR_MESSAGES[code as ErrorCode] ?? ERROR_MESSAGES.UNKNOWN_ERROR
