@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { Route, Routes } from 'react-router'
+import { Route, Routes, useParams } from 'react-router'
 import { LoginPage, RequireAuth } from '@/features/auth'
 import { BookingPage } from '@/features/public/BookingPage'
 import { BusinessProfilePage } from '@/features/public/BusinessProfilePage'
@@ -25,12 +25,17 @@ function AdminRouteFallback() {
   )
 }
 
+function TicketRoute() {
+  const { kode } = useParams<{ kode: string }>()
+  return <TicketPage kode={kode} />
+}
+
 export function AppRoutes() {
   return (
     <Suspense fallback={<AdminRouteFallback />}>
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/ticket/:kode" element={<TicketPage />} />
+        <Route path="/ticket/:kode" element={<TicketRoute />} />
 
         <Route path="/admin/login" element={<LoginPage />} />
         <Route path="/admin" element={<RequireAuth />}>
