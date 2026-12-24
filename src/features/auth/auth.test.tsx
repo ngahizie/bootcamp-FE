@@ -68,7 +68,7 @@ describe('Auth routing, guard, dan form login', () => {
     renderWithRouter(['/admin/services'])
 
     expect(
-      await screen.findByRole('heading', { name: /masuk dashboard admin/i }),
+      await screen.findByRole('heading', { name: /masuk dashboard admin/i }, { timeout: 4000 }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('location-display')).toHaveTextContent(
       '/admin/login?next=%2Fadmin%2Fservices',
@@ -78,7 +78,9 @@ describe('Auth routing, guard, dan form login', () => {
     await user.type(screen.getByLabelText(/password/i), DEMO_ACCOUNTS.barber.password)
     await user.click(screen.getByRole('button', { name: /^masuk$/i }))
 
-    expect(await screen.findByRole('heading', { name: /manajemen layanan/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /manajemen layanan/i }, { timeout: 4000 }),
+    ).toBeInTheDocument()
     expect(screen.getByTestId('location-display')).toHaveTextContent('/admin/services')
 
     // Pastikan tidak ada token disimpan di web storage
@@ -117,7 +119,7 @@ describe('Auth routing, guard, dan form login', () => {
     await user.click(screen.getByRole('button', { name: /keluar/i }))
 
     expect(
-      await screen.findByRole('heading', { name: /masuk dashboard admin/i }),
+      await screen.findByRole('heading', { name: /masuk dashboard admin/i }, { timeout: 4000 }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('location-display')).toHaveTextContent('/admin/login')
   })

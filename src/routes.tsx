@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router'
-import { LoginPage, RequireAuth } from '@/features/auth'
+import { AdminLayout, type AdminNavTab } from '@/components/layout'
+import { LoginPage, RequireAuth, useAuth } from '@/features/auth'
 import { BookingPage } from '@/features/public/BookingPage'
 import { BusinessProfilePage } from '@/features/public/BusinessProfilePage'
 import { TicketPage } from '@/features/ticket/TicketPage'
@@ -52,6 +53,38 @@ function BookingRoute() {
   )
 }
 
+function AdminServicesRoute() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const handleNavigate = (tab: AdminNavTab) => {
+    const pathMap: Record<AdminNavTab, string> = {
+      antrean: '/admin',
+      layanan: '/admin/services',
+      pengaturan: '/admin/settings',
+    }
+    void navigate(pathMap[tab])
+  }
+
+  const handleLogout = () => {
+    void logout().then(() => {
+      void navigate('/admin/login', { replace: true })
+    })
+  }
+
+  return (
+    <AdminLayout
+      businessName={user?.nama_usaha ?? 'Dashboard Admin'}
+      title="Manajemen Layanan"
+      activeTab="layanan"
+      onNavigate={handleNavigate}
+      onLogout={handleLogout}
+    >
+      <AdminServicesPage />
+    </AdminLayout>
+  )
+}
+
 export function AppRoutes() {
   return (
     <Suspense fallback={<AdminRouteFallback />}>
@@ -62,7 +95,7 @@ export function AppRoutes() {
         <Route path="/admin/login" element={<LoginPage />} />
         <Route path="/admin" element={<RequireAuth />}>
           <Route index element={<AdminDashboardPage />} />
-          <Route path="services" element={<AdminServicesPage />} />
+          <Route path="services" element={<AdminServicesRoute />} />
           <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
 
