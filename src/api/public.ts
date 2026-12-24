@@ -1,0 +1,36 @@
+import { apiRequest } from './client'
+import type {
+  CreateBookingRequest,
+  CreateBookingResponse,
+  PublicBusinessResponse,
+  SlotsResponse,
+  Ticket,
+} from './types'
+
+export function getBusinessBySlug(slug: string): Promise<PublicBusinessResponse> {
+  return apiRequest<PublicBusinessResponse>(`/businesses/${encodeURIComponent(slug)}`)
+}
+
+export function getAvailableSlots(
+  slug: string,
+  serviceId: string,
+  date: string,
+): Promise<SlotsResponse> {
+  return apiRequest<SlotsResponse>(`/businesses/${encodeURIComponent(slug)}/slots`, {
+    params: {
+      service_id: serviceId,
+      date,
+    },
+  })
+}
+
+export function createBooking(payload: CreateBookingRequest): Promise<CreateBookingResponse> {
+  return apiRequest<CreateBookingResponse>('/bookings', {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export function getTicketByCode(kodeBooking: string): Promise<Ticket> {
+  return apiRequest<Ticket>(`/bookings/${encodeURIComponent(kodeBooking)}`)
+}

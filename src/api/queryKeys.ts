@@ -1,0 +1,13 @@
+import type { AdminBookingStatusFilter } from './types'
+
+export const queryKeys = {
+  business: (slug: string) => ['business', slug] as const,
+  slots: (slug: string, serviceId: string, date: string) =>
+    ['slots', slug, serviceId, date] as const,
+  ticket: (kodeBooking: string) => ['ticket', kodeBooking] as const,
+  authMe: ['auth', 'me'] as const,
+  adminBookings: (date?: string, status?: AdminBookingStatusFilter) =>
+    ['admin', 'bookings', { date: date ?? null, status: status ?? 'all' }] as const,
+  adminServices: ['admin', 'services'] as const,
+  adminBusiness: ['admin', 'business'] as const,
+}
