@@ -18,11 +18,12 @@ Frontend (SPA) untuk MVP Sistem Reservasi & Antrean UMKM. Backend ada di repo te
 
 ```bash
 pnpm install
-cp .env.example .env    # PowerShell: Copy-Item .env.example .env
 pnpm dev                # http://localhost:5173
 ```
 
 ## Environment
+
+Default ada di `.env` (di-commit, tidak berisi rahasia). Untuk override pribadi, buat `.env.local` (di-ignore git).
 
 | Variabel            | Default   | Keterangan                                                                      |
 | ------------------- | --------- | ------------------------------------------------------------------------------- |
