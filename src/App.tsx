@@ -1,14 +1,17 @@
-import { Button } from '@/components/ui/button'
+import { BrowserRouter } from 'react-router'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { AuthProvider } from '@/features/auth'
+import { AppRoutes } from './routes'
 
 function App() {
   return (
-    <main className="mx-auto flex min-h-svh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-2xl font-bold tracking-tight">Reservasi &amp; Antrean UMKM</h1>
-      <p className="text-muted-foreground">
-        Fondasi frontend siap. Halaman fitur menyusul di issue berikutnya.
-      </p>
-      <Button>Booking Sekarang</Button>
-    </main>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   )
 }
 
