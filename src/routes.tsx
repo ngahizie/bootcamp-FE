@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { Route, Routes, useParams } from 'react-router'
+import { Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router'
 import { LoginPage, RequireAuth } from '@/features/auth'
 import { BookingPage } from '@/features/public/BookingPage'
 import { BusinessProfilePage } from '@/features/public/BusinessProfilePage'
@@ -30,6 +30,28 @@ function TicketRoute() {
   return <TicketPage kode={kode} />
 }
 
+function BusinessProfileRoute() {
+  const { slug } = useParams<{ slug: string }>()
+  return <BusinessProfilePage slug={slug} />
+}
+
+function BookingRoute() {
+  const { slug } = useParams<{ slug: string }>()
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const initialServiceId = searchParams.get('service') ?? undefined
+
+  return (
+    <BookingPage
+      slug={slug}
+      initialServiceId={initialServiceId}
+      onBooked={(kodeBooking) => {
+        void navigate(`/ticket/${encodeURIComponent(kodeBooking)}`)
+      }}
+    />
+  )
+}
+
 export function AppRoutes() {
   return (
     <Suspense fallback={<AdminRouteFallback />}>
@@ -44,8 +66,8 @@ export function AppRoutes() {
           <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
 
-        <Route path="/:slug" element={<BusinessProfilePage />} />
-        <Route path="/:slug/book" element={<BookingPage />} />
+        <Route path="/:slug" element={<BusinessProfileRoute />} />
+        <Route path="/:slug/book" element={<BookingRoute />} />
 
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
