@@ -1,0 +1,1137 @@
+import { delay, http, HttpResponse } from 'msw'
+import type {
+  AdminBooking,
+  AdminService,
+  BackendErrorCode,
+  BookingStatus,
+  Business,
+  DailySummary,
+  Service,
+} from '@/api/types'
+import {
+  getAuthenticatedContext,
+  getDb,
+  saveDb,
+  SESSION_TTL_SECONDS,
+  type MockBooking,
+  type MockDatabase,
+  type MockService,
+} from './db'
+import {
+  BOOKING_BUFFER_MINUTES,
+  formatIsoWib,
+  generateBookingCode,
+  generateId,
+  generateSlots,
+  getHolidayStatus,
+  getNowWib,
+  isActiveBookingStatus,
+  isValidDateString,
+  isValidGmapsUrl,
+  isValidStatusTransition,
+  maskWa,
+  MAX_ACTIVE_BOOKINGS_PER_WA_PER_DATE,
+  minutesToTime,
+  normalizeWa,
+  rangesOverlap,
+  timeToMinutes,
+  WIB_TIMEZONE,
+} from './domain'
+
+const MIN_MOCK_DELAY_MS = 200
+const MAX_MOCK_DELAY_MS = 500
+
+let mockDelayEnabled = true
+
+export function setMockDelayEnabled(enabled: boolean): void {
+  mockDelayEnabled = enabled
+}
+
+async function maybeDelay(): Promise<void> {
+  if (!mockDelayEnabled) {
+    return
+  }
+  const ms =
+    MIN_MOCK_DELAY_MS + Math.floor(Math.random() * (MAX_MOCK_DELAY_MS - MIN_MOCK_DELAY_MS + 1))
+  await delay(ms)
+}
+
+function ok<T>(data: T, status = 200, headers?: HeadersInit) {
+  return HttpResponse.json({ success: true, data }, { status, headers })
+}
+
+function fail(
+  status: number,
+  code: BackendErrorCode,
+  message: string,
+  details?: Record<string, unknown>,
+  headers?: HeadersInit,
+) {
+  return HttpResponse.json(
+    {
+      success: false,
+      error: {
+        code,
+        message,
+        ...(details ? { details } : {}),
+      },
+    },
+    { status, headers },
+  )
+}
+
+function toPublicService(service: MockService): Service {
+  return {
+    id: service.id,
+    nama_layanan: service.nama_layanan,
+    harga: service.harga,
+    durasi_menit: service.durasi_menit,
+  }
+}
+
+function toAdminService(service: MockService): AdminService {
+  return {
+    id: service.id,
+    nama_layanan: service.nama_layanan,
+    harga: service.harga,
+    durasi_menit: service.durasi_menit,
+    is_active: service.is_active,
+    created_at: service.created_at,
+    updated_at: service.updated_at,
+  }
+}
+
+function toAdminBooking(booking: MockBooking, db: MockDatabase): AdminBooking {
+  const service = db.services.find((item) => item.id === booking.service_id)
+  return {
+    id: booking.id,
+    kode_booking: booking.kode_booking,
+    tanggal: booking.tanggal,
+    jam_mulai: booking.jam_mulai,
+    jam_selesai: booking.jam_selesai,
+    nama_pelanggan: booking.nama_pelanggan,
+    no_wa: booking.no_wa,
+    catatan: booking.catatan,
+    status: booking.status,
+    sumber: booking.sumber,
+    service: service
+      ? toPublicService(service)
+      : {
+          id: booking.service_id,
+          nama_layanan: 'Layanan',
+          harga: 0,
+          durasi_menit: 30,
+        },
+    created_at: booking.created_at,
+    updated_at: booking.updated_at,
+  }
+}
+
+function sortBookings(a: MockBooking, b: MockBooking): number {
+  if (a.jam_mulai !== b.jam_mulai) {
+    return a.jam_mulai.localeCompare(b.jam_mulai)
+  }
+  if (a.created_at !== b.created_at) {
+    return a.created_at.localeCompare(b.created_at)
+  }
+  return a.id.localeCompare(b.id)
+}
+
+function hasUnknownKeys(obj: Record<string, unknown>, allowedKeys: ReadonlySet<string>): string[] {
+  return Object.keys(obj).filter((key) => !allowedKeys.has(key))
+}
+
+async function parseJsonBody(
+  request: Request,
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; response: Response }> {
+  try {
+    const raw = (await request.json()) as unknown
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      return {
+        ok: false,
+        response: fail(400, 'VALIDATION_ERROR', 'Body JSON harus berupa objek'),
+      }
+    }
+    return { ok: true, data: raw as Record<string, unknown> }
+  } catch {
+    return {
+      ok: false,
+      response: fail(400, 'VALIDATION_ERROR', 'Format JSON tidak valid'),
+    }
+  }
+}
+
+function validateAndComputeBookingSlot(
+  db: MockDatabase,
+  business: Business,
+  params: {
+    serviceId: string
+    tanggal: string
+    jamMulai: string
+    namaPelanggan: string
+    noWa: string | null
+    catatan: string | null
+    now?: Date
+  },
+):
+  | {
+      ok: true
+      service: MockService
+      jamSelesai: string
+    }
+  | {
+      ok: false
+      response: Response
+    } {
+  const service = db.services.find(
+    (item) => item.id === params.serviceId && item.business_id === business.id,
+  )
+  if (!service || !service.is_active) {
+    return {
+      ok: false,
+      response: fail(400, 'SERVICE_INACTIVE', 'Layanan tidak tersedia, silakan pilih ulang'),
+    }
+  }
+
+  const trimmedName = params.namaPelanggan.trim()
+  if (trimmedName.length < 2 || trimmedName.length > 120) {
+    return {
+      ok: false,
+      response: fail(400, 'VALIDATION_ERROR', 'Mohon isi nama dan nomor WhatsApp yang valid', {
+        field: 'nama_pelanggan',
+      }),
+    }
+  }
+
+  if (params.catatan && params.catatan.length > 250) {
+    return {
+      ok: false,
+      response: fail(400, 'VALIDATION_ERROR', 'Catatan maksimal 250 karakter', {
+        field: 'catatan',
+      }),
+    }
+  }
+
+  if (!isValidDateString(params.tanggal)) {
+    return {
+      ok: false,
+      response: fail(400, 'VALIDATION_ERROR', 'Format tanggal tidak valid (gunakan YYYY-MM-DD)', {
+        field: 'tanggal',
+      }),
+    }
+  }
+
+  const startMin = timeToMinutes(params.jamMulai)
+  if (startMin === null) {
+    return {
+      ok: false,
+      response: fail(400, 'VALIDATION_ERROR', 'Format jam tidak valid (gunakan HH:MM)', {
+        field: 'jam_mulai',
+      }),
+    }
+  }
+
+  const now = params.now ?? new Date()
+  const nowWib = getNowWib(now)
+  const holiday = getHolidayStatus(business, params.tanggal)
+  if (holiday.is_holiday) {
+    return {
+      ok: false,
+      response: fail(400, 'OUTSIDE_OPERATIONAL_HOURS', 'Jadwal di luar jam operasional usaha'),
+    }
+  }
+
+  if (params.tanggal < nowWib.date) {
+    return {
+      ok: false,
+      response: fail(400, 'OUTSIDE_OPERATIONAL_HOURS', 'Jadwal di luar jam operasional usaha'),
+    }
+  }
+
+  if (params.tanggal === nowWib.date && startMin < nowWib.minutes + BOOKING_BUFFER_MINUTES) {
+    return {
+      ok: false,
+      response: fail(400, 'OUTSIDE_OPERATIONAL_HOURS', 'Jadwal di luar jam operasional usaha'),
+    }
+  }
+
+  const openMin = timeToMinutes(business.jam_buka)
+  const closeMin = timeToMinutes(business.jam_tutup)
+  const endMin = startMin + service.durasi_menit
+  if (openMin === null || closeMin === null || startMin < openMin || endMin > closeMin) {
+    return {
+      ok: false,
+      response: fail(400, 'OUTSIDE_OPERATIONAL_HOURS', 'Jadwal di luar jam operasional usaha'),
+    }
+  }
+
+  const breakStart = business.jam_istirahat_mulai
+    ? timeToMinutes(business.jam_istirahat_mulai)
+    : null
+  const breakEnd = business.jam_istirahat_selesai
+    ? timeToMinutes(business.jam_istirahat_selesai)
+    : null
+  if (
+    breakStart !== null &&
+    breakEnd !== null &&
+    rangesOverlap(startMin, endMin, breakStart, breakEnd)
+  ) {
+    return {
+      ok: false,
+      response: fail(400, 'OUTSIDE_OPERATIONAL_HOURS', 'Jadwal di luar jam operasional usaha'),
+    }
+  }
+
+  const businessDayBookings = db.bookings.filter(
+    (item) =>
+      item.business_id === business.id &&
+      item.tanggal === params.tanggal &&
+      isActiveBookingStatus(item.status),
+  )
+
+  const hasOverlap = businessDayBookings.some((item) => {
+    const existingStart = timeToMinutes(item.jam_mulai)
+    const existingEnd = timeToMinutes(item.jam_selesai)
+    if (existingStart === null || existingEnd === null) {
+      return false
+    }
+    return rangesOverlap(startMin, endMin, existingStart, existingEnd)
+  })
+  if (hasOverlap) {
+    return {
+      ok: false,
+      response: fail(
+        409,
+        'SLOT_ALREADY_BOOKED',
+        'Maaf, slot jam ini baru saja terisi. Silakan pilih jam lain',
+      ),
+    }
+  }
+
+  if (params.noWa) {
+    const activeCountForWa = businessDayBookings.filter((item) => item.no_wa === params.noWa).length
+    if (activeCountForWa >= MAX_ACTIVE_BOOKINGS_PER_WA_PER_DATE) {
+      return {
+        ok: false,
+        response: fail(
+          429,
+          'RATE_LIMITED',
+          'Batas maksimal 3 booking aktif per nomor WhatsApp pada tanggal ini tercapai',
+          undefined,
+          { 'Retry-After': '60' },
+        ),
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    service,
+    jamSelesai: minutesToTime(endMin),
+  }
+}
+
+const CREATE_BOOKING_KEYS = new Set([
+  'business_slug',
+  'service_id',
+  'tanggal',
+  'jam_mulai',
+  'nama_pelanggan',
+  'no_wa',
+  'catatan',
+])
+
+const WALK_IN_KEYS = new Set([
+  'service_id',
+  'tanggal',
+  'jam_mulai',
+  'nama_pelanggan',
+  'no_wa',
+  'catatan',
+])
+
+const UPDATE_BUSINESS_KEYS = new Set([
+  'nama_usaha',
+  'deskripsi',
+  'alamat',
+  'link_gmaps',
+  'no_wa',
+  'jam_buka',
+  'jam_tutup',
+  'jam_istirahat_mulai',
+  'jam_istirahat_selesai',
+  'hari_libur_rutin',
+  'tanggal_libur_khusus',
+  'enable_staff_selection',
+])
+
+const VALID_STATUS_FILTER = new Set(['all', 'menunggu', 'sedang_dilayani', 'selesai', 'batal'])
+const ALLOWED_STATUS_MUTATIONS = new Set<BookingStatus>(['sedang_dilayani', 'selesai', 'batal'])
+
+export const handlers = [
+  // 2.1 Health Check
+  http.get('*/healthz', async () => {
+    await maybeDelay()
+    return HttpResponse.json({
+      status: 'ok',
+      database: 'up',
+      timezone: WIB_TIMEZONE,
+    })
+  }),
+
+  // 2.2 Profil Usaha & Layanan Aktif
+  http.get('*/api/v1/businesses/:slug', async ({ params }) => {
+    await maybeDelay()
+    const slug = String(params.slug ?? '')
+    const db = getDb()
+    const business = db.businesses.find((item) => item.slug === slug)
+    if (!business) {
+      return fail(404, 'NOT_FOUND', 'Usaha tidak ditemukan')
+    }
+
+    const services = db.services
+      .filter((item) => item.business_id === business.id && item.is_active)
+      .map(toPublicService)
+
+    return ok({ business, services })
+  }),
+
+  // 2.3 Daftar Slot Kosong
+  http.get('*/api/v1/businesses/:slug/slots', async ({ params, request }) => {
+    await maybeDelay()
+    const slug = String(params.slug ?? '')
+    const url = new URL(request.url)
+    const serviceId = url.searchParams.get('service_id') ?? ''
+    const date = url.searchParams.get('date') ?? ''
+
+    if (!serviceId || !date || !isValidDateString(date)) {
+      return fail(400, 'VALIDATION_ERROR', 'Parameter service_id dan date (YYYY-MM-DD) wajib valid')
+    }
+
+    const db = getDb()
+    const business = db.businesses.find((item) => item.slug === slug)
+    if (!business) {
+      return fail(404, 'NOT_FOUND', 'Usaha tidak ditemukan')
+    }
+
+    const service = db.services.find(
+      (item) => item.id === serviceId && item.business_id === business.id,
+    )
+    if (!service) {
+      return fail(404, 'NOT_FOUND', 'Layanan tidak ditemukan')
+    }
+    if (!service.is_active) {
+      return fail(400, 'SERVICE_INACTIVE', 'Layanan tidak tersedia, silakan pilih ulang')
+    }
+
+    const businessBookings = db.bookings.filter((item) => item.business_id === business.id)
+    const generated = generateSlots(business, service.durasi_menit, date, businessBookings)
+
+    return ok({
+      date,
+      is_holiday: generated.is_holiday,
+      holiday_reason: generated.holiday_reason,
+      service_id: service.id,
+      durasi_menit: service.durasi_menit,
+      slots: generated.slots,
+    })
+  }),
+
+  // 2.4 Buat Booking Online
+  http.post('*/api/v1/bookings', async ({ request }) => {
+    await maybeDelay()
+    const parsed = await parseJsonBody(request)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const unknownKeys = hasUnknownKeys(parsed.data, CREATE_BOOKING_KEYS)
+    if (unknownKeys.length > 0) {
+      return fail(400, 'VALIDATION_ERROR', `Field tidak dikenal: ${unknownKeys.join(', ')}`)
+    }
+
+    const businessSlug =
+      typeof parsed.data.business_slug === 'string' ? parsed.data.business_slug.trim() : ''
+    const serviceId =
+      typeof parsed.data.service_id === 'string' ? parsed.data.service_id.trim() : ''
+    const tanggal = typeof parsed.data.tanggal === 'string' ? parsed.data.tanggal.trim() : ''
+    const jamMulai = typeof parsed.data.jam_mulai === 'string' ? parsed.data.jam_mulai.trim() : ''
+    const namaPelanggan =
+      typeof parsed.data.nama_pelanggan === 'string' ? parsed.data.nama_pelanggan : ''
+    const rawWa = typeof parsed.data.no_wa === 'string' ? parsed.data.no_wa : ''
+    const rawCatatan = typeof parsed.data.catatan === 'string' ? parsed.data.catatan.trim() : ''
+    const catatan = rawCatatan.length > 0 ? rawCatatan : null
+
+    const db = getDb()
+    const business = db.businesses.find((item) => item.slug === businessSlug)
+    if (!business) {
+      return fail(404, 'NOT_FOUND', 'Usaha tidak ditemukan')
+    }
+
+    const normalizedWa = normalizeWa(rawWa)
+    if (!normalizedWa) {
+      return fail(400, 'VALIDATION_ERROR', 'Mohon isi nama dan nomor WhatsApp yang valid', {
+        field: 'no_wa',
+      })
+    }
+
+    const validation = validateAndComputeBookingSlot(db, business, {
+      serviceId,
+      tanggal,
+      jamMulai,
+      namaPelanggan,
+      noWa: normalizedWa,
+      catatan,
+    })
+    if (!validation.ok) {
+      return validation.response
+    }
+
+    const nowIso = formatIsoWib()
+    const existingCodes = new Set(db.bookings.map((item) => item.kode_booking))
+    const newBooking: MockBooking = {
+      id: generateId(),
+      business_id: business.id,
+      service_id: validation.service.id,
+      kode_booking: generateBookingCode(existingCodes),
+      nama_pelanggan: namaPelanggan.trim(),
+      no_wa: normalizedWa,
+      catatan,
+      tanggal,
+      jam_mulai: jamMulai,
+      jam_selesai: validation.jamSelesai,
+      status: 'menunggu',
+      sumber: 'online',
+      created_at: nowIso,
+      updated_at: nowIso,
+    }
+
+    db.bookings.push(newBooking)
+    saveDb(db)
+
+    return ok(
+      {
+        kode_booking: newBooking.kode_booking,
+        status: newBooking.status,
+        sumber: newBooking.sumber,
+        tanggal: newBooking.tanggal,
+        jam_mulai: newBooking.jam_mulai,
+        jam_selesai: newBooking.jam_selesai,
+        nama_pelanggan: newBooking.nama_pelanggan,
+        no_wa_masked: maskWa(newBooking.no_wa),
+        service: toPublicService(validation.service),
+        nama_usaha: business.nama_usaha,
+      },
+      201,
+    )
+  }),
+
+  // 2.5 Tiket & Status Antrean Publik
+  http.get('*/api/v1/bookings/:kodeBooking', async ({ params }) => {
+    await maybeDelay()
+    const rawKode = decodeURIComponent(String(params.kodeBooking ?? '')).trim()
+    const normalizedKode = rawKode.replace(/^#/, '').toUpperCase()
+    const db = getDb()
+
+    const booking = db.bookings.find((item) => item.kode_booking.toUpperCase() === normalizedKode)
+    if (!booking) {
+      return fail(404, 'NOT_FOUND', 'Tiket tidak ditemukan')
+    }
+
+    const service = db.services.find((item) => item.id === booking.service_id)
+    const business = db.businesses.find((item) => item.id === booking.business_id)
+    if (!service || !business) {
+      return fail(404, 'NOT_FOUND', 'Tiket tidak ditemukan')
+    }
+
+    let estimasiAntreanKe: number | null = null
+    if (isActiveBookingStatus(booking.status)) {
+      const activeDayBookings = db.bookings
+        .filter(
+          (item) =>
+            item.business_id === booking.business_id &&
+            item.tanggal === booking.tanggal &&
+            isActiveBookingStatus(item.status),
+        )
+        .sort(sortBookings)
+
+      const idx = activeDayBookings.findIndex((item) => item.id === booking.id)
+      estimasiAntreanKe = idx >= 0 ? idx + 1 : null
+    }
+
+    return ok({
+      kode_booking: booking.kode_booking,
+      status: booking.status,
+      sumber: booking.sumber,
+      tanggal: booking.tanggal,
+      jam_mulai: booking.jam_mulai,
+      jam_selesai: booking.jam_selesai,
+      estimasi_antrean_ke: estimasiAntreanKe,
+      nama_pelanggan: booking.nama_pelanggan,
+      no_wa_masked: maskWa(booking.no_wa),
+      catatan: booking.catatan,
+      service: toPublicService(service),
+      business: {
+        slug: business.slug,
+        nama_usaha: business.nama_usaha,
+        alamat: business.alamat,
+        link_gmaps: business.link_gmaps,
+      },
+    })
+  }),
+
+  // 3.1 Login Admin
+  http.post('*/api/v1/auth/login', async ({ request }) => {
+    await maybeDelay()
+    const parsed = await parseJsonBody(request)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const email =
+      typeof parsed.data.email === 'string' ? parsed.data.email.trim().toLowerCase() : ''
+    const password = typeof parsed.data.password === 'string' ? parsed.data.password : ''
+
+    if (!email || !password) {
+      return fail(400, 'VALIDATION_ERROR', 'Email dan password wajib diisi')
+    }
+
+    const db = getDb()
+    const user = db.users.find(
+      (item) => item.email.toLowerCase() === email && item.password === password,
+    )
+    if (!user) {
+      return fail(401, 'UNAUTHORIZED', 'Email atau password salah')
+    }
+
+    const business = db.businesses.find((item) => item.id === user.business_id)
+    if (!business) {
+      return fail(401, 'UNAUTHORIZED', 'Email atau password salah')
+    }
+
+    db.session = {
+      user_id: user.id,
+      business_id: business.id,
+      expires_at: new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString(),
+    }
+    saveDb(db)
+
+    return ok(
+      {
+        user: {
+          id: user.id,
+          email: user.email,
+          business_id: business.id,
+          nama_usaha: business.nama_usaha,
+        },
+        expires_in: SESSION_TTL_SECONDS,
+      },
+      200,
+    )
+  }),
+
+  // 3.2 Cek Sesi
+  http.get('*/api/v1/auth/me', async () => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    return ok({
+      user: {
+        id: auth.user.id,
+        email: auth.user.email,
+        business_id: auth.business.id,
+        nama_usaha: auth.business.nama_usaha,
+      },
+      business: {
+        id: auth.business.id,
+        slug: auth.business.slug,
+        nama_usaha: auth.business.nama_usaha,
+        jam_buka: auth.business.jam_buka,
+        jam_tutup: auth.business.jam_tutup,
+        timezone: auth.business.timezone,
+      },
+    })
+  }),
+
+  // 3.3 Logout
+  http.post('*/api/v1/auth/logout', async () => {
+    await maybeDelay()
+    const db = getDb()
+    db.session = null
+    saveDb(db)
+    return ok({ message: 'Berhasil keluar' })
+  }),
+
+  // 4.1 Daftar Antrean Harian Admin
+  http.get('*/api/v1/admin/bookings', async ({ request }) => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    const url = new URL(request.url)
+    const dateParam = url.searchParams.get('date') || getNowWib().date
+    const statusParam = url.searchParams.get('status') || 'all'
+
+    if (!isValidDateString(dateParam)) {
+      return fail(400, 'VALIDATION_ERROR', 'Format tanggal tidak valid (gunakan YYYY-MM-DD)')
+    }
+    if (!VALID_STATUS_FILTER.has(statusParam)) {
+      return fail(400, 'VALIDATION_ERROR', 'Filter status tidak valid')
+    }
+
+    const db = getDb()
+    const dayBookings = db.bookings
+      .filter((item) => item.business_id === auth.business.id && item.tanggal === dateParam)
+      .sort(sortBookings)
+
+    const summary: DailySummary = {
+      total: dayBookings.length,
+      menunggu: dayBookings.filter((item) => item.status === 'menunggu').length,
+      sedang_dilayani: dayBookings.filter((item) => item.status === 'sedang_dilayani').length,
+      selesai: dayBookings.filter((item) => item.status === 'selesai').length,
+      batal: dayBookings.filter((item) => item.status === 'batal').length,
+    }
+
+    const filteredBookings =
+      statusParam === 'all'
+        ? dayBookings
+        : dayBookings.filter((item) => item.status === statusParam)
+
+    return ok({
+      date: dateParam,
+      summary,
+      bookings: filteredBookings.map((item) => toAdminBooking(item, db)),
+    })
+  }),
+
+  // 4.2 Input Walk-in
+  http.post('*/api/v1/admin/bookings/walk-in', async ({ request }) => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    const parsed = await parseJsonBody(request)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const unknownKeys = hasUnknownKeys(parsed.data, WALK_IN_KEYS)
+    if (unknownKeys.length > 0) {
+      return fail(400, 'VALIDATION_ERROR', `Field tidak dikenal: ${unknownKeys.join(', ')}`)
+    }
+
+    const serviceId =
+      typeof parsed.data.service_id === 'string' ? parsed.data.service_id.trim() : ''
+    const tanggal = typeof parsed.data.tanggal === 'string' ? parsed.data.tanggal.trim() : ''
+    const jamMulai = typeof parsed.data.jam_mulai === 'string' ? parsed.data.jam_mulai.trim() : ''
+    const namaPelanggan =
+      typeof parsed.data.nama_pelanggan === 'string' ? parsed.data.nama_pelanggan : ''
+    const rawWa = typeof parsed.data.no_wa === 'string' ? parsed.data.no_wa.trim() : ''
+    const rawCatatan = typeof parsed.data.catatan === 'string' ? parsed.data.catatan.trim() : ''
+    const catatan = rawCatatan.length > 0 ? rawCatatan : null
+
+    let normalizedWa: string | null = null
+    if (rawWa.length > 0) {
+      normalizedWa = normalizeWa(rawWa)
+      if (!normalizedWa) {
+        return fail(400, 'VALIDATION_ERROR', 'Mohon isi nama dan nomor WhatsApp yang valid', {
+          field: 'no_wa',
+        })
+      }
+    }
+
+    const db = getDb()
+    const validation = validateAndComputeBookingSlot(db, auth.business, {
+      serviceId,
+      tanggal,
+      jamMulai,
+      namaPelanggan,
+      noWa: normalizedWa,
+      catatan,
+    })
+    if (!validation.ok) {
+      return validation.response
+    }
+
+    const nowIso = formatIsoWib()
+    const existingCodes = new Set(db.bookings.map((item) => item.kode_booking))
+    const newBooking: MockBooking = {
+      id: generateId(),
+      business_id: auth.business.id,
+      service_id: validation.service.id,
+      kode_booking: generateBookingCode(existingCodes),
+      nama_pelanggan: namaPelanggan.trim(),
+      no_wa: normalizedWa,
+      catatan,
+      tanggal,
+      jam_mulai: jamMulai,
+      jam_selesai: validation.jamSelesai,
+      status: 'menunggu',
+      sumber: 'walk_in',
+      created_at: nowIso,
+      updated_at: nowIso,
+    }
+
+    db.bookings.push(newBooking)
+    saveDb(db)
+
+    return ok(toAdminBooking(newBooking, db), 201)
+  }),
+
+  // 4.3 Ubah Status Booking
+  http.patch('*/api/v1/admin/bookings/:id/status', async ({ params, request }) => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    const parsed = await parseJsonBody(request)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const nextStatus = parsed.data.status
+    if (
+      typeof nextStatus !== 'string' ||
+      !ALLOWED_STATUS_MUTATIONS.has(nextStatus as BookingStatus)
+    ) {
+      return fail(
+        400,
+        'VALIDATION_ERROR',
+        'Status harus salah satu dari: sedang_dilayani, selesai, batal',
+      )
+    }
+
+    const db = getDb()
+    const bookingId = decodeURIComponent(String(params.id ?? ''))
+    const booking = db.bookings.find(
+      (item) => item.id === bookingId && item.business_id === auth.business.id,
+    )
+    if (!booking) {
+      return fail(404, 'NOT_FOUND', 'Booking tidak ditemukan')
+    }
+
+    const targetStatus = nextStatus as BookingStatus
+    if (!isValidStatusTransition(booking.status, targetStatus)) {
+      return fail(
+        400,
+        'INVALID_STATUS_TRANSITION',
+        `Tidak dapat mengubah status dari ${booking.status} ke ${targetStatus}`,
+      )
+    }
+
+    booking.status = targetStatus
+    booking.updated_at = formatIsoWib()
+    saveDb(db)
+
+    return ok(toAdminBooking(booking, db))
+  }),
+
+  // 4.4 Manajemen Layanan
+  http.get('*/api/v1/admin/services', async () => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    const db = getDb()
+    const services = db.services
+      .filter((item) => item.business_id === auth.business.id)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+      .map(toAdminService)
+
+    return ok(services)
+  }),
+
+  http.post('*/api/v1/admin/services', async ({ request }) => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    const parsed = await parseJsonBody(request)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const nama = typeof parsed.data.nama_layanan === 'string' ? parsed.data.nama_layanan.trim() : ''
+    const harga = parsed.data.harga
+    const durasi = parsed.data.durasi_menit
+    const isActive = parsed.data.is_active === undefined ? true : parsed.data.is_active
+
+    if (nama.length < 1 || nama.length > 120) {
+      return fail(400, 'VALIDATION_ERROR', 'Nama layanan wajib 1–120 karakter')
+    }
+    if (typeof harga !== 'number' || !Number.isInteger(harga) || harga < 0 || harga > 100_000_000) {
+      return fail(400, 'VALIDATION_ERROR', 'Harga harus bilangan bulat antara 0 hingga 100.000.000')
+    }
+    if (
+      typeof durasi !== 'number' ||
+      !Number.isInteger(durasi) ||
+      durasi < 5 ||
+      durasi > 480 ||
+      durasi % 5 !== 0
+    ) {
+      return fail(400, 'VALIDATION_ERROR', 'Durasi harus 5–480 menit dan kelipatan 5')
+    }
+    if (typeof isActive !== 'boolean') {
+      return fail(400, 'VALIDATION_ERROR', 'is_active harus berupa boolean')
+    }
+
+    const db = getDb()
+    const nowIso = formatIsoWib()
+    const created: MockService = {
+      id: generateId(),
+      business_id: auth.business.id,
+      nama_layanan: nama,
+      harga,
+      durasi_menit: durasi,
+      is_active: isActive,
+      created_at: nowIso,
+      updated_at: nowIso,
+    }
+
+    db.services.push(created)
+    saveDb(db)
+
+    return ok(toAdminService(created), 201)
+  }),
+
+  http.put('*/api/v1/admin/services/:id', async ({ params, request }) => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    const parsed = await parseJsonBody(request)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const nama = typeof parsed.data.nama_layanan === 'string' ? parsed.data.nama_layanan.trim() : ''
+    const harga = parsed.data.harga
+    const durasi = parsed.data.durasi_menit
+    const isActive = parsed.data.is_active
+
+    if (nama.length < 1 || nama.length > 120) {
+      return fail(400, 'VALIDATION_ERROR', 'Nama layanan wajib 1–120 karakter')
+    }
+    if (typeof harga !== 'number' || !Number.isInteger(harga) || harga < 0 || harga > 100_000_000) {
+      return fail(400, 'VALIDATION_ERROR', 'Harga harus bilangan bulat antara 0 hingga 100.000.000')
+    }
+    if (
+      typeof durasi !== 'number' ||
+      !Number.isInteger(durasi) ||
+      durasi < 5 ||
+      durasi > 480 ||
+      durasi % 5 !== 0
+    ) {
+      return fail(400, 'VALIDATION_ERROR', 'Durasi harus 5–480 menit dan kelipatan 5')
+    }
+    if (typeof isActive !== 'boolean') {
+      return fail(400, 'VALIDATION_ERROR', 'is_active wajib boolean')
+    }
+
+    const db = getDb()
+    const serviceId = decodeURIComponent(String(params.id ?? ''))
+    const service = db.services.find(
+      (item) => item.id === serviceId && item.business_id === auth.business.id,
+    )
+    if (!service) {
+      return fail(404, 'NOT_FOUND', 'Layanan tidak ditemukan')
+    }
+
+    service.nama_layanan = nama
+    service.harga = harga
+    service.durasi_menit = durasi
+    service.is_active = isActive
+    service.updated_at = formatIsoWib()
+    saveDb(db)
+
+    return ok(toAdminService(service))
+  }),
+
+  http.patch('*/api/v1/admin/services/:id/toggle', async ({ params }) => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    const db = getDb()
+    const serviceId = decodeURIComponent(String(params.id ?? ''))
+    const service = db.services.find(
+      (item) => item.id === serviceId && item.business_id === auth.business.id,
+    )
+    if (!service) {
+      return fail(404, 'NOT_FOUND', 'Layanan tidak ditemukan')
+    }
+
+    service.is_active = !service.is_active
+    service.updated_at = formatIsoWib()
+    saveDb(db)
+
+    return ok(toAdminService(service))
+  }),
+
+  // 4.5 Pengaturan Usaha
+  http.get('*/api/v1/admin/business', async () => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+    return ok(auth.business)
+  }),
+
+  http.put('*/api/v1/admin/business', async ({ request }) => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    const parsed = await parseJsonBody(request)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const unknownKeys = hasUnknownKeys(parsed.data, UPDATE_BUSINESS_KEYS)
+    if (unknownKeys.length > 0) {
+      return fail(400, 'VALIDATION_ERROR', `Field tidak dikenal: ${unknownKeys.join(', ')}`)
+    }
+
+    const namaUsaha =
+      typeof parsed.data.nama_usaha === 'string' ? parsed.data.nama_usaha.trim() : ''
+    const deskripsi = typeof parsed.data.deskripsi === 'string' ? parsed.data.deskripsi.trim() : ''
+    const alamat = typeof parsed.data.alamat === 'string' ? parsed.data.alamat.trim() : ''
+    const rawGmaps = parsed.data.link_gmaps
+    const linkGmaps =
+      rawGmaps === null || rawGmaps === undefined || rawGmaps === ''
+        ? null
+        : typeof rawGmaps === 'string'
+          ? rawGmaps.trim()
+          : null
+    const rawWa = typeof parsed.data.no_wa === 'string' ? parsed.data.no_wa : ''
+    const jamBuka = typeof parsed.data.jam_buka === 'string' ? parsed.data.jam_buka.trim() : ''
+    const jamTutup = typeof parsed.data.jam_tutup === 'string' ? parsed.data.jam_tutup.trim() : ''
+    const istirahatMulai =
+      parsed.data.jam_istirahat_mulai === null || parsed.data.jam_istirahat_mulai === ''
+        ? null
+        : typeof parsed.data.jam_istirahat_mulai === 'string'
+          ? parsed.data.jam_istirahat_mulai.trim()
+          : null
+    const istirahatSelesai =
+      parsed.data.jam_istirahat_selesai === null || parsed.data.jam_istirahat_selesai === ''
+        ? null
+        : typeof parsed.data.jam_istirahat_selesai === 'string'
+          ? parsed.data.jam_istirahat_selesai.trim()
+          : null
+    const hariLiburRutin = parsed.data.hari_libur_rutin
+    const tanggalLiburKhusus = parsed.data.tanggal_libur_khusus
+    const enableStaff = parsed.data.enable_staff_selection
+
+    if (namaUsaha.length < 2 || namaUsaha.length > 150) {
+      return fail(400, 'VALIDATION_ERROR', 'Nama usaha wajib 2–150 karakter')
+    }
+    if (!alamat) {
+      return fail(400, 'VALIDATION_ERROR', 'Alamat wajib diisi')
+    }
+    if (linkGmaps && !isValidGmapsUrl(linkGmaps)) {
+      return fail(
+        400,
+        'VALIDATION_ERROR',
+        'Link Google Maps harus memakai https:// dan host resmi Google Maps',
+      )
+    }
+
+    const normalizedWa = normalizeWa(rawWa)
+    if (!normalizedWa) {
+      return fail(400, 'VALIDATION_ERROR', 'Nomor WhatsApp usaha tidak valid')
+    }
+
+    const openMin = timeToMinutes(jamBuka)
+    const closeMin = timeToMinutes(jamTutup)
+    if (openMin === null || closeMin === null || closeMin <= openMin) {
+      return fail(400, 'VALIDATION_ERROR', 'Jam buka harus lebih kecil dari jam tutup')
+    }
+
+    if ((istirahatMulai === null) !== (istirahatSelesai === null)) {
+      return fail(400, 'VALIDATION_ERROR', 'Jam istirahat mulai dan selesai harus diisi keduanya')
+    }
+    if (istirahatMulai !== null && istirahatSelesai !== null) {
+      const breakStart = timeToMinutes(istirahatMulai)
+      const breakEnd = timeToMinutes(istirahatSelesai)
+      if (
+        breakStart === null ||
+        breakEnd === null ||
+        breakStart < openMin ||
+        breakEnd <= breakStart ||
+        breakEnd > closeMin
+      ) {
+        return fail(
+          400,
+          'VALIDATION_ERROR',
+          'Jam istirahat harus berada dalam rentang jam buka dan tutup',
+        )
+      }
+    }
+
+    if (
+      !Array.isArray(hariLiburRutin) ||
+      !hariLiburRutin.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
+      new Set(hariLiburRutin).size !== hariLiburRutin.length
+    ) {
+      return fail(400, 'VALIDATION_ERROR', 'hari_libur_rutin harus array integer unik 0–6')
+    }
+
+    if (
+      !Array.isArray(tanggalLiburKhusus) ||
+      !tanggalLiburKhusus.every((d) => typeof d === 'string' && isValidDateString(d)) ||
+      new Set(tanggalLiburKhusus).size !== tanggalLiburKhusus.length
+    ) {
+      return fail(
+        400,
+        'VALIDATION_ERROR',
+        'tanggal_libur_khusus harus array unik tanggal YYYY-MM-DD valid',
+      )
+    }
+
+    if (enableStaff !== false) {
+      return fail(400, 'VALIDATION_ERROR', 'Fitur pilihan staf belum tersedia pada versi MVP')
+    }
+
+    const db = getDb()
+    const business = db.businesses.find((item) => item.id === auth.business.id)
+    if (!business) {
+      return fail(404, 'NOT_FOUND', 'Usaha tidak ditemukan')
+    }
+
+    business.nama_usaha = namaUsaha
+    business.deskripsi = deskripsi
+    business.alamat = alamat
+    business.link_gmaps = linkGmaps
+    business.no_wa = normalizedWa
+    business.jam_buka = jamBuka
+    business.jam_tutup = jamTutup
+    business.jam_istirahat_mulai = istirahatMulai
+    business.jam_istirahat_selesai = istirahatSelesai
+    business.hari_libur_rutin = [...(hariLiburRutin as number[])].sort((a, b) => a - b)
+    business.tanggal_libur_khusus = [...(tanggalLiburKhusus as string[])].sort()
+    business.enable_staff_selection = false
+    saveDb(db)
+
+    return ok(business)
+  }),
+]
