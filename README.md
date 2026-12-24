@@ -46,6 +46,25 @@ Login admin memakai cookie HttpOnly `admin_session` dari BE, jadi semua request 
 
 Menambah komponen shadcn: `pnpm dlx shadcn@latest add <nama>` (mis. `dialog`).
 
+## CI & Verifikasi Lokal
+
+Workflow GitHub Actions (`.github/workflows/ci.yml`) berjalan otomatis di setiap `push` dan `pull_request` ke `main`. Sebelum membuat PR, jalankan langkah yang sama secara lokal:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test:coverage
+VITE_USE_MOCK=true pnpm build
+```
+
+Untuk memeriksa kerentanan dependensi produksi (bersifat peringatan / non-blocking di CI):
+
+```bash
+pnpm audit --prod
+```
+
 ## Struktur Folder
 
 ```
