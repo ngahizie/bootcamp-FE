@@ -29,12 +29,23 @@ Salin `.env.example` menjadi `.env` (atau `.env.local`) sebelum menjalankan apli
 cp .env.example .env
 ```
 
-| Variabel            | Default   | Keterangan                                                                      |
-| ------------------- | --------- | ------------------------------------------------------------------------------- |
-| `VITE_API_BASE_URL` | `/api/v1` | Base URL API. Saat dev, `/api` di-proxy Vite ke `http://localhost:8080` (BE Go) |
-| `VITE_USE_MOCK`     | `true`    | `true` = pakai mock API (MSW, issue FE-05); `false` = request ke BE asli        |
+| Variabel                | Default                 | Keterangan                                                                                         |
+| ----------------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL`     | `/api/v1`               | Base URL API. Produksi: `https://api.vii.web.id/api/v1` (set di dashboard hosting, bukan hardcode) |
+| `VITE_USE_MOCK`         | `true`                  | `true` = pakai mock API (MSW); `false` = request ke BE asli                                        |
+| `VITE_DEV_PROXY_TARGET` | `http://localhost:8080` | Opsional (dev saja): target proxy `/api` Vite (mis. `https://api.vii.web.id` tanpa BE lokal)       |
 
-Login admin memakai cookie HttpOnly `admin_session` dari BE, jadi semua request dikirim dengan `credentials: 'include'`, dan FE tidak pernah menyimpan token.
+Login admin memakai cookie HttpOnly `admin_session` dari BE, jadi semua request di `src/api/client.ts` dikirim dengan `credentials: 'include'`, dan FE tidak pernah menyimpan token ataupun secret backend apa pun.
+
+### Mode Menjalankan (Dev & Produksi)
+
+1. **Dev dengan Mock (default):** `VITE_USE_MOCK=true`, `VITE_API_BASE_URL=/api/v1` (akun demo: `owner@pangkasrapi.test` / `demo12345`).
+2. **Dev dengan BE Lokal (`localhost:8080`):** set `VITE_USE_MOCK=false`, `VITE_API_BASE_URL=/api/v1` (Vite mem-proxy `/api` ke `http://localhost:8080`).
+3. **Dev dengan BE Ter-deploy (`api.vii.web.id`) tanpa BE lokal:** set `VITE_USE_MOCK=false`, `VITE_API_BASE_URL=/api/v1`, dan `VITE_DEV_PROXY_TARGET=https://api.vii.web.id` saat menjalankan `pnpm dev` (atau langsung set `VITE_API_BASE_URL=https://api.vii.web.id/api/v1` jika origin `http://localhost:5173` sudah diizinkan CORS di BE).
+4. **Build / Deploy Produksi (Vercel):**
+   - Set environment variable di dashboard hosting: `VITE_API_BASE_URL=https://api.vii.web.id/api/v1` dan `VITE_USE_MOCK=false`.
+   - `vercel.json` sudah menyiapkan SPA rewrite ke `/index.html`.
+   - **Koordinasi CORS & Cookie:** pastikan domain final FE (mis. `https://vii.web.id`) sudah terdaftar di `CORS_ALLOWED_ORIGINS` pada BE. Jika FE di `https://vii.web.id` dan BE di `https://api.vii.web.id`, BE dapat memakai `COOKIE_SAME_SITE=Lax` (same-site).
 
 ## Perintah
 
