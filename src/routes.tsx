@@ -75,6 +75,23 @@ function useAdminNavHandlers() {
   return { handleNavigate, handleLogout }
 }
 
+function AdminDashboardRoute() {
+  const { user } = useAuth()
+  const { handleNavigate, handleLogout } = useAdminNavHandlers()
+
+  return (
+    <AdminLayout
+      businessName={user?.nama_usaha ?? 'Dashboard Admin'}
+      title="Antrean Hari Ini"
+      activeTab="antrean"
+      onNavigate={handleNavigate}
+      onLogout={handleLogout}
+    >
+      <AdminDashboardPage />
+    </AdminLayout>
+  )
+}
+
 function AdminServicesRoute() {
   const { user } = useAuth()
   const { handleNavigate, handleLogout } = useAdminNavHandlers()
@@ -107,7 +124,7 @@ export function AppRoutes() {
 
         <Route path="/admin/login" element={<LoginPage />} />
         <Route path="/admin" element={<RequireAuth />}>
-          <Route index element={<AdminDashboardPage />} />
+          <Route index element={<AdminDashboardRoute />} />
           <Route path="services" element={<AdminServicesRoute />} />
           <Route path="settings" element={<AdminSettingsRoute />} />
         </Route>
