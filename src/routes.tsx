@@ -53,8 +53,8 @@ function BookingRoute() {
   )
 }
 
-function AdminServicesRoute() {
-  const { user, logout } = useAuth()
+function useAdminNavHandlers() {
+  const { logout } = useAuth()
   const navigate = useNavigate()
 
   const handleNavigate = (tab: AdminNavTab) => {
@@ -72,6 +72,13 @@ function AdminServicesRoute() {
     })
   }
 
+  return { handleNavigate, handleLogout }
+}
+
+function AdminServicesRoute() {
+  const { user } = useAuth()
+  const { handleNavigate, handleLogout } = useAdminNavHandlers()
+
   return (
     <AdminLayout
       businessName={user?.nama_usaha ?? 'Dashboard Admin'}
@@ -85,6 +92,12 @@ function AdminServicesRoute() {
   )
 }
 
+function AdminSettingsRoute() {
+  const { handleNavigate, handleLogout } = useAdminNavHandlers()
+
+  return <AdminSettingsPage onNavigate={handleNavigate} onLogout={handleLogout} />
+}
+
 export function AppRoutes() {
   return (
     <Suspense fallback={<AdminRouteFallback />}>
@@ -96,7 +109,7 @@ export function AppRoutes() {
         <Route path="/admin" element={<RequireAuth />}>
           <Route index element={<AdminDashboardPage />} />
           <Route path="services" element={<AdminServicesRoute />} />
-          <Route path="settings" element={<AdminSettingsPage />} />
+          <Route path="settings" element={<AdminSettingsRoute />} />
         </Route>
 
         <Route path="/:slug" element={<BusinessProfileRoute />} />
