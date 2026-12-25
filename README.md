@@ -23,7 +23,11 @@ pnpm dev                # http://localhost:5173
 
 ## Environment
 
-Default ada di `.env` (di-commit, tidak berisi rahasia). Untuk override pribadi, buat `.env.local` (di-ignore git).
+Salin `.env.example` menjadi `.env` (atau `.env.local`) sebelum menjalankan aplikasi secara lokal. File `.env` dan `.env.local` di-ignore oleh git.
+
+```bash
+cp .env.example .env
+```
 
 | Variabel            | Default   | Keterangan                                                                      |
 | ------------------- | --------- | ------------------------------------------------------------------------------- |
