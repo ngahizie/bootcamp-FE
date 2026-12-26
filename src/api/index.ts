@@ -1,6 +1,7 @@
 export * from './admin'
 export * from './auth'
 export * from './client'
+export * from './customerAuth'
 export * from './errors'
 export * from './public'
 export * from './queryClient'

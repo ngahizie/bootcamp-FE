@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import { getFriendlyErrorMessage, isApiError, queryKeys } from '@/api'
 import type { Service, Slot } from '@/api/types'
 import { PublicLayout } from '@/components/layout'
+import { useOptionalCustomerAuth } from '@/features/customerAuth'
 import { EmptyState, ErrorState, LoadingSkeleton, PageHeader, PriceTag } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
@@ -149,6 +150,20 @@ export function BookingPage({
   const watchedWa = useWatch({ control: form.control, name: 'no_wa' }) ?? ''
   const watchedCatatan = useWatch({ control: form.control, name: 'catatan' }) ?? ''
   const normalizedWaPreview = watchedWa.trim().length > 0 ? normalizeWa(watchedWa) : null
+  const customerAuth = useOptionalCustomerAuth()
+  const prefilledCustomerRef = useRef(false)
+
+  useEffect(() => {
+    const customer = customerAuth?.customer
+    if (!customer || prefilledCustomerRef.current) return
+    prefilledCustomerRef.current = true
+    if (!form.getValues('nama_pelanggan').trim()) {
+      form.setValue('nama_pelanggan', customer.nama, { shouldValidate: true })
+    }
+    if (!form.getValues('no_wa').trim()) {
+      form.setValue('no_wa', customer.telepon, { shouldValidate: true })
+    }
+  }, [customerAuth?.customer, form])
 
   const isNotFound =
     slug.length === 0 || (isApiError(businessQuery.error) && businessQuery.error.status === 404)

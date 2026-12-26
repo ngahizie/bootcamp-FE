@@ -1,0 +1,71 @@
+import { AlertCircleIcon, Loader2Icon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
+import { getFriendlyErrorMessage } from '@/api'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useCustomerAuth } from './CustomerAuthContext'
+
+export function GoogleCallbackPage() {
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { loginWithGoogle } = useCustomerAuth()
+  const oauthError = searchParams.get('error')
+  const code = searchParams.get('code')
+  const syncError = oauthError
+    ? 'Login Google dibatalkan atau gagal diotorisasi.'
+    : !code
+      ? 'Kode otorisasi Google tidak ditemukan.'
+      : null
+
+  const [asyncErrorMsg, setAsyncErrorMsg] = useState<string | null>(null)
+  const errorMsg = syncError ?? asyncErrorMsg
+  const triggeredRef = useRef(false)
+
+  useEffect(() => {
+    if (syncError || !code || triggeredRef.current) return
+    triggeredRef.current = true
+
+    void loginWithGoogle(code)
+      .then((customer) => {
+        toast.success(`Masuk dengan Google berhasil. Halo, ${customer.nama}!`)
+        void navigate('/', { replace: true })
+      })
+      .catch((error) => {
+        setAsyncErrorMsg(getFriendlyErrorMessage(error))
+      })
+  }, [code, loginWithGoogle, navigate, syncError])
+
+  return (
+    <div className="bg-background text-foreground flex min-h-svh items-center justify-center px-4">
+      <Card className="border-border w-full max-w-sm rounded-3xl text-center shadow-xs">
+        <CardHeader>
+          <CardTitle className="text-lg font-bold">
+            {errorMsg ? 'Gagal Masuk dengan Google' : 'Menghubungkan Akun Google...'}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {errorMsg ? (
+            <>
+              <div className="bg-destructive/10 text-destructive mx-auto flex size-12 items-center justify-center rounded-full">
+                <AlertCircleIcon className="size-6" aria-hidden="true" />
+              </div>
+              <p className="text-muted-foreground text-xs sm:text-sm">{errorMsg}</p>
+              <Button asChild className="bg-brand-accent text-brand-accent-foreground rounded-full">
+                <Link to="/login">Kembali ke Halaman Masuk</Link>
+              </Button>
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-3 py-4">
+              <Loader2Icon className="text-brand-accent size-8 animate-spin" aria-hidden="true" />
+              <p className="text-muted-foreground text-xs sm:text-sm">
+                Sedang memverifikasi sesi Google Anda...
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
