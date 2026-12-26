@@ -76,18 +76,21 @@ function useAdminNavHandlers() {
 }
 
 function AdminDashboardRoute() {
-  const { user } = useAuth()
+  const { user, business } = useAuth()
   const { handleNavigate, handleLogout } = useAdminNavHandlers()
 
   return (
     <AdminLayout
-      businessName={user?.nama_usaha ?? 'Dashboard Admin'}
+      businessName={user?.nama_usaha ?? business?.nama_usaha ?? 'Dashboard Admin'}
       title="Antrean Hari Ini"
       activeTab="antrean"
       onNavigate={handleNavigate}
       onLogout={handleLogout}
     >
-      <AdminDashboardPage />
+      <AdminDashboardPage
+        businessSlug={business?.slug || undefined}
+        businessName={user?.nama_usaha ?? business?.nama_usaha}
+      />
     </AdminLayout>
   )
 }
