@@ -1,17 +1,23 @@
+import { useQuery } from '@tanstack/react-query'
 import {
   CalendarIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClipboardListIcon,
+  MessageCircleIcon,
+  PlusIcon,
   RefreshCwIcon,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
+  getAdminBusiness,
   getFriendlyErrorMessage,
   isApiError,
+  queryKeys,
   type AdminBooking,
   type AdminBookingStatusFilter,
+  type Business,
   type DailySummary,
   type UpdateBookingStatusRequest,
 } from '@/api'
@@ -26,14 +32,25 @@ import { BookingQueueCard } from './BookingQueueCard'
 import { BookingSummaryCards } from './BookingSummaryCards'
 import { CancelBookingDialog } from './CancelBookingDialog'
 import { useAdminBookingsQuery, useUpdateBookingStatusMutation } from './useAdminBookings'
+import { WalkInSheet } from './WalkInSheet'
+import { buildWhatsAppConfirmationLink } from './whatsappTemplate'
 
 export interface AdminDashboardPageProps {
   /**
-   * Slot aksi header tambahan (mis. tombol "+ Tambah Walk-in" di FE-11).
+   * Slug usaha admin (untuk mengambil slot kosong walk-in dari endpoint publik).
+   * Jika kosong, akan diambil otomatis via `GET /admin/business`.
+   */
+  businessSlug?: string
+  /**
+   * Nama usaha admin (untuk template pesan konfirmasi WA).
+   */
+  businessName?: string
+  /**
+   * Slot aksi header tambahan opsional.
    */
   headerActions?: ReactNode
   /**
-   * Render aksi tambahan di tiap kartu booking (mis. tombol "Kirim WA" di FE-11).
+   * Render aksi tambahan di tiap kartu booking opsional.
    */
   renderBookingActions?: (booking: AdminBooking) => ReactNode
 }
@@ -71,6 +88,8 @@ const EMPTY_SUMMARY: DailySummary = {
 }
 
 export function AdminDashboardPage({
+  businessSlug: propBusinessSlug,
+  businessName: propBusinessName,
   headerActions,
   renderBookingActions,
 }: AdminDashboardPageProps) {
@@ -79,6 +98,18 @@ export function AdminDashboardPage({
   const [statusFilter, setStatusFilter] = useState<AdminBookingStatusFilter>('all')
   const [cancelTarget, setCancelTarget] = useState<AdminBooking | null>(null)
   const [mutatingId, setMutatingId] = useState<string | null>(null)
+  const [walkInOpen, setWalkInOpen] = useState(false)
+
+  const needsBusinessFallback = !propBusinessSlug || !propBusinessName
+  const businessQuery = useQuery<Business>({
+    queryKey: queryKeys.adminBusiness,
+    queryFn: getAdminBusiness,
+    enabled: needsBusinessFallback,
+    staleTime: 5 * 60_000,
+  })
+
+  const resolvedBusinessSlug = propBusinessSlug || businessQuery.data?.slug || ''
+  const resolvedBusinessName = propBusinessName || businessQuery.data?.nama_usaha || 'Usaha Kami'
 
   const bookingsQuery = useAdminBookingsQuery(selectedDate, statusFilter)
   const statusMutation = useUpdateBookingStatusMutation()
@@ -141,6 +172,15 @@ export function AdminDashboardPage({
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setWalkInOpen(true)}
+              className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 gap-1.5"
+            >
+              <PlusIcon className="size-4" aria-hidden="true" />
+              Tambah Walk-in
+            </Button>
             {headerActions}
             <Button
               type="button"
@@ -277,20 +317,65 @@ export function AdminDashboardPage({
         />
       ) : (
         <div className="space-y-3" aria-label="Daftar antrean">
-          {bookings.map((booking) => (
-            <BookingQueueCard
-              key={booking.id}
-              booking={booking}
-              isMutating={mutatingId === booking.id}
-              onTransition={(item, nextStatus) => {
-                void handleTransition(item, nextStatus)
-              }}
-              onRequestCancel={(item) => setCancelTarget(item)}
-              extraActions={renderBookingActions ? renderBookingActions(booking) : undefined}
-            />
-          ))}
+          {bookings.map((booking) => {
+            const waHref = buildWhatsAppConfirmationLink({
+              booking,
+              businessName: resolvedBusinessName,
+            })
+            const extraNode = (
+              <>
+                {waHref ? (
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 gap-1.5 border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  >
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Kirim WA ke ${booking.nama_pelanggan}`}
+                    >
+                      <MessageCircleIcon className="size-4" aria-hidden="true" />
+                      Kirim WA
+                    </a>
+                  </Button>
+                ) : null}
+                {renderBookingActions ? renderBookingActions(booking) : null}
+              </>
+            )
+
+            return (
+              <BookingQueueCard
+                key={booking.id}
+                booking={booking}
+                isMutating={mutatingId === booking.id}
+                onTransition={(item, nextStatus) => {
+                  void handleTransition(item, nextStatus)
+                }}
+                onRequestCancel={(item) => setCancelTarget(item)}
+                extraActions={waHref || renderBookingActions ? extraNode : undefined}
+              />
+            )
+          })}
         </div>
       )}
+
+      <WalkInSheet
+        open={walkInOpen}
+        onOpenChange={setWalkInOpen}
+        businessSlug={resolvedBusinessSlug}
+        defaultDate={selectedDate}
+        onCreated={(created) => {
+          if (created.tanggal !== selectedDate) {
+            setSelectedDate(created.tanggal)
+          }
+          if (statusFilter !== 'all' && statusFilter !== 'menunggu') {
+            setStatusFilter('all')
+          }
+        }}
+      />
 
       <CancelBookingDialog
         booking={cancelTarget}

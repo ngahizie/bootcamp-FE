@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import {
+  createWalkInBooking,
   getAdminBookings,
   queryKeys,
   updateBookingStatus,
@@ -7,6 +8,7 @@ import {
   type AdminBookingStatusFilter,
   type AdminBookingsResponse,
   type BookingStatus,
+  type CreateWalkInRequest,
   type DailySummary,
   type UpdateBookingStatusRequest,
 } from '@/api'
@@ -112,6 +114,18 @@ export function useUpdateBookingStatusMutation() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
       void queryClient.invalidateQueries({ queryKey: ['slots'] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.ticket(variables.kodeBooking) })
+    },
+  })
+}
+
+export function useCreateWalkInMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: CreateWalkInRequest) => createWalkInBooking(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
+      void queryClient.invalidateQueries({ queryKey: ['slots'] })
     },
   })
 }
