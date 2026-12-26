@@ -119,7 +119,7 @@ export function AdminServicesPage() {
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="grid gap-3 md:grid-cols-2">
           {services.map((service) => {
             const isToggling = togglingId === service.id
             return (

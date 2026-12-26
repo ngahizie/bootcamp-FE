@@ -1,0 +1,152 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation } from 'react-router'
+import { describe, expect, it } from 'vitest'
+import {
+  UMKM_DIRECTORY,
+  calculateDistanceKm,
+  filterAndSortUmkm,
+  formatDistanceKm,
+} from '@/data/umkmDirectory'
+import { HomePage } from './HomePage'
+
+function LocationDisplay() {
+  const location = useLocation()
+  return <div data-testid="location-display">{location.pathname}</div>
+}
+
+function renderHome() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <HomePage />
+      <LocationDisplay />
+    </MemoryRouter>,
+  )
+}
+
+describe('umkmDirectory helpers', () => {
+  it('menghitung jarak Haversine dan memformat meter/kilometer dengan benar', () => {
+    const dist = calculateDistanceKm(
+      { lat: -6.9425, lng: 107.6285 },
+      { lat: -6.9178, lng: 107.6095 },
+    )
+    expect(dist).toBeGreaterThan(2)
+    expect(dist).toBeLessThan(5)
+    expect(formatDistanceKm(0.6)).toBe('600 m')
+    expect(formatDistanceKm(1.4)).toBe('1,4 km')
+  })
+
+  it('memfilter berdasarkan kategori, jarak, kata kunci, dan mengurutkan dari terdekat', () => {
+    const nearestAll = filterAndSortUmkm(UMKM_DIRECTORY, { sortBy: 'nearest' })
+    expect(nearestAll[0]?.slug).toBe('pangkas-rapi-studio')
+    expect(nearestAll[1]?.slug).toBe('kopi-teduh-roastery')
+
+    const under1Km = filterAndSortUmkm(UMKM_DIRECTORY, { distanceFilter: '1' })
+    expect(under1Km.every((item) => item.distanceKm <= 1)).toBe(true)
+    expect(under1Km.map((item) => item.slug)).toEqual([
+      'pangkas-rapi-studio',
+      'kopi-teduh-roastery',
+    ])
+
+    const healthOnly = filterAndSortUmkm(UMKM_DIRECTORY, { category: 'health' })
+    expect(healthOnly.every((item) => item.category === 'health')).toBe(true)
+    expect(healthOnly.length).toBeGreaterThan(0)
+  })
+})
+
+describe('HomePage (Dashboard Pembeli)', () => {
+  it('menampilkan searchbar, filter kategori & jarak, serta kartu UMKM urut terdekat', () => {
+    renderHome()
+
+    expect(screen.getByRole('heading', { name: /reservasi & antrean umkm/i })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: /cari umkm/i })).toBeInTheDocument()
+
+    // Semua kartu UMKM tampil dan default terurut terdekat
+    const cards = screen.getAllByTestId(/^umkm-card-/)
+    expect(cards.length).toBe(UMKM_DIRECTORY.length)
+    expect(cards[0]).toHaveAttribute('data-testid', 'umkm-card-pangkas-rapi-studio')
+    expect(cards[1]).toHaveAttribute('data-testid', 'umkm-card-kopi-teduh-roastery')
+  })
+
+  it('memfilter kartu UMKM saat memilih kategori, batas jarak, dan mengetik di searchbar', async () => {
+    const user = userEvent.setup()
+    renderHome()
+
+    // Filter kategori Health
+    await user.click(screen.getByRole('button', { name: /health/i }))
+    expect(screen.getByTestId('umkm-card-klinik-senyum-sehat')).toBeInTheDocument()
+    expect(screen.getByTestId('umkm-card-klinik-fisioterapi-prima')).toBeInTheDocument()
+    expect(screen.queryByTestId('umkm-card-pangkas-rapi-studio')).not.toBeInTheDocument()
+
+    // Filter kategori Restaurant & Cafe
+    await user.click(screen.getByRole('button', { name: /resto & cafe/i }))
+    expect(screen.getByTestId('umkm-card-kopi-teduh-roastery')).toBeInTheDocument()
+    expect(screen.getByTestId('umkm-card-saung-sunda-asri')).toBeInTheDocument()
+    expect(screen.queryByTestId('umkm-card-klinik-senyum-sehat')).not.toBeInTheDocument()
+
+    // Reset filter lalu uji urutan Rating Tertinggi dan searchbar
+    await user.click(screen.getByRole('button', { name: /reset filter/i }))
+    await user.click(screen.getByRole('button', { name: /rating tertinggi/i }))
+    expect(screen.queryByRole('button', { name: /harga termurah/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /semua jarak/i })).not.toBeInTheDocument()
+
+    const searchInput = screen.getByRole('searchbox', { name: /cari umkm/i })
+    await user.type(searchInput, 'salon')
+
+    expect(screen.getByTestId('umkm-card-salon-cantik-ayu')).toBeInTheDocument()
+    expect(screen.queryByTestId('umkm-card-pangkas-rapi-studio')).not.toBeInTheDocument()
+
+    // Pencarian tanpa hasil menampilkan empty state
+    await user.clear(searchInput)
+    await user.type(searchInput, 'tidak-ada-usaha-ini')
+    expect(screen.getByText(/tidak ada umkm yang cocok/i)).toBeInTheDocument()
+  })
+
+  it('berpindah tab navigasi bawah (Home, Tiket, Aktivitas, Akun), login pelanggan, dan cek tiket', async () => {
+    window.localStorage.clear()
+    const user = userEvent.setup()
+    renderHome()
+
+    // Sebelum login, header dan tab Aktivitas menampilkan tombol Masuk
+    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
+    const mainArea = screen.getByRole('main')
+    expect(within(mainArea).getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
+    expect(screen.queryByText(/belum ada aktivitas reservasi/i)).not.toBeInTheDocument()
+
+    // Sebelum login, tab Akun hanya menampilkan tombol Masuk
+    await user.click(screen.getByRole('button', { name: /^akun$/i }))
+    const masukBtn = within(mainArea).getByRole('button', { name: /^masuk$/i })
+    expect(masukBtn).toBeInTheDocument()
+
+    // Klik Masuk lalu isi nama, email, dan nomor telepon
+    await user.click(masukBtn)
+    await user.type(screen.getByLabelText(/nama lengkap/i), 'Budi Santoso')
+    await user.type(screen.getByLabelText(/email/i), 'budi@example.com')
+    await user.type(screen.getByLabelText(/nomor telepon/i), '081234567890')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^masuk$/i }))
+
+    // Setelah login, header menampilkan nama akun dan tab Akun tampil seperti profil asli
+    expect(within(screen.getByRole('banner')).getByText('Budi Santoso')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /budi santoso/i })).toBeInTheDocument()
+    expect(screen.getByText('budi@example.com')).toBeInTheDocument()
+    expect(screen.getByText('081234567890')).toBeInTheDocument()
+
+    // Tab Aktivitas juga terbuka setelah login
+    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
+    expect(screen.getByRole('heading', { name: /aktivitas antrean/i })).toBeInTheDocument()
+
+    // Keluar dari akun kembali ke tombol Masuk
+    await user.click(screen.getByRole('button', { name: /^akun$/i }))
+    await user.click(screen.getByRole('button', { name: /^keluar$/i }))
+    expect(within(mainArea).getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
+
+    // Pindah ke tab Tiket dan submit kode booking
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
+    expect(screen.getByRole('heading', { name: /cek status tiket/i })).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/kode booking tiket/i), '#inv-p6q7r8')
+    await user.click(screen.getByRole('button', { name: /cek tiket/i }))
+
+    expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-P6Q7R8')
+  })
+})

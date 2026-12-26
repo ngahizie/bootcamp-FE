@@ -163,7 +163,7 @@ export function BookingPage({
 
   if (isNotFound) {
     return (
-      <PublicLayout businessName="Reservasi & Antrean UMKM">
+      <PublicLayout businessName="SIRAM — Sistem Reservasi & Antrean UMKM">
         <EmptyState
           icon={<StoreIcon className="size-6" aria-hidden="true" />}
           title="Usaha tidak ditemukan"
@@ -175,7 +175,7 @@ export function BookingPage({
 
   if (businessQuery.isError || !business) {
     return (
-      <PublicLayout businessName="Reservasi & Antrean UMKM">
+      <PublicLayout businessName="SIRAM — Sistem Reservasi & Antrean UMKM">
         <ErrorState
           title="Gagal memuat data usaha"
           message={getFriendlyErrorMessage(businessQuery.error)}
@@ -329,7 +329,7 @@ export function BookingPage({
 
   return (
     <PublicLayout businessName={business.nama_usaha} subtitle="Formulir Reservasi Online">
-      <div className="space-y-5">
+      <div className="mx-auto w-full max-w-3xl space-y-5">
         <PageHeader
           title="Buat Booking"
           description={STEP_LABELS.find((item) => item.step === activeStep)?.label}
@@ -384,7 +384,7 @@ export function BookingPage({
                 description="Usaha ini belum mengaktifkan layanan untuk reservasi online."
               />
             ) : (
-              <div className="space-y-2.5">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {services.map((service) => {
                   const isSelected = service.id === activeServiceId
                   return (
@@ -525,7 +525,7 @@ export function BookingPage({
                 }
               />
             ) : (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
                 {slotsQuery.data?.slots.map((slot) => {
                   const isSelected = selectedSlot?.jam_mulai === slot.jam_mulai
                   return (

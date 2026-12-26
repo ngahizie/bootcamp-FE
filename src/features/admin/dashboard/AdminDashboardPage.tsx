@@ -316,7 +316,7 @@ export function AdminDashboardPage({
           }
         />
       ) : (
-        <div className="space-y-3" aria-label="Daftar antrean">
+        <div className="grid gap-3 lg:grid-cols-2" aria-label="Daftar antrean">
           {bookings.map((booking) => {
             const waHref = buildWhatsAppConfirmationLink({
               booking,
