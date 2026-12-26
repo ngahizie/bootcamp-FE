@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import {
   getCustomerMe,
+  isApiError,
   loginCustomer,
   loginCustomerWithGoogle,
   logoutCustomer,
@@ -82,8 +83,12 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
         setCustomer(res.customer)
         saveCustomerSession(res.customer)
       })
-      .catch(() => {
-        // Jika belum login di server, pertahankan sesi lokal atau null
+      .catch((error: unknown) => {
+        if (!active) return
+        if (isApiError(error) && error.status === 401) {
+          setCustomer(null)
+          saveCustomerSession(null)
+        }
       })
     return () => {
       active = false

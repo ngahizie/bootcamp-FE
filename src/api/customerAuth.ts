@@ -81,11 +81,42 @@ export function logoutCustomer(): Promise<CustomerLogoutResponse> {
   })
 }
 
+const GOOGLE_OAUTH_STATE_KEY = 'siram_google_oauth_state_v1'
+
+export function createGoogleOAuthState(): string {
+  const randomState =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(GOOGLE_OAUTH_STATE_KEY, randomState)
+    } catch {
+      // Abaikan jika sessionStorage tidak tersedia
+    }
+  }
+  return randomState
+}
+
+export function verifyGoogleOAuthState(incomingState: string | null): boolean {
+  if (!incomingState || typeof window === 'undefined') {
+    return false
+  }
+  try {
+    const savedState = window.sessionStorage.getItem(GOOGLE_OAUTH_STATE_KEY)
+    window.sessionStorage.removeItem(GOOGLE_OAUTH_STATE_KEY)
+    return Boolean(savedState) && savedState === incomingState
+  } catch {
+    return false
+  }
+}
+
 export function buildGoogleOAuthUrl(): string | null {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
   if (!clientId || typeof window === 'undefined') {
     return null
   }
+  const state = createGoogleOAuthState()
   const redirectUri = `${window.location.origin}/auth/google/callback`
   const params = new URLSearchParams({
     client_id: clientId,
@@ -94,6 +125,7 @@ export function buildGoogleOAuthUrl(): string | null {
     scope: 'openid email profile',
     access_type: 'online',
     prompt: 'select_account',
+    state,
   })
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
 }

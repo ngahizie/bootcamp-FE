@@ -39,6 +39,7 @@ function renderCustomerAuthRoute(initialEntry: string) {
 describe('CustomerAuth', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    window.sessionStorage.clear()
     vi.restoreAllMocks()
   })
 
@@ -138,12 +139,17 @@ describe('CustomerAuth', () => {
     })
   })
 
-  it('menampilkan error pada Google callback jika parameter error dikirim', () => {
+  it('menampilkan error pada Google callback jika parameter error dikirim atau state tidak valid', async () => {
     renderCustomerAuthRoute('/auth/google/callback?error=access_denied')
     expect(screen.getByText(/gagal masuk dengan google/i)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /kembali ke halaman masuk/i })).toHaveAttribute(
       'href',
       '/login',
     )
+
+    renderCustomerAuthRoute('/auth/google/callback?code=fake-code&state=invalid-state')
+    await waitFor(() => {
+      expect(screen.getByText(/sesi oauth google tidak valid/i)).toBeInTheDocument()
+    })
   })
 })

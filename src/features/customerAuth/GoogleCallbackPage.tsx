@@ -2,7 +2,7 @@ import { AlertCircleIcon, Loader2Icon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { getFriendlyErrorMessage } from '@/api'
+import { getFriendlyErrorMessage, verifyGoogleOAuthState } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useCustomerAuth } from './CustomerAuthContext'
@@ -13,11 +13,19 @@ export function GoogleCallbackPage() {
   const { loginWithGoogle } = useCustomerAuth()
   const oauthError = searchParams.get('error')
   const code = searchParams.get('code')
+  const incomingState = searchParams.get('state')
+  const [stateInvalid] = useState(() =>
+    !oauthError && code && incomingState ? !verifyGoogleOAuthState(incomingState) : false,
+  )
   const syncError = oauthError
     ? 'Login Google dibatalkan atau gagal diotorisasi.'
     : !code
       ? 'Kode otorisasi Google tidak ditemukan.'
-      : null
+      : !incomingState
+        ? 'Parameter keamanan state OAuth Google tidak ditemukan.'
+        : stateInvalid
+          ? 'Sesi OAuth Google tidak valid atau sudah kedaluwarsa.'
+          : null
 
   const [asyncErrorMsg, setAsyncErrorMsg] = useState<string | null>(null)
   const errorMsg = syncError ?? asyncErrorMsg

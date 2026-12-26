@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router'
-import { buildGoogleOAuthUrl } from '@/api'
+import { toast } from 'sonner'
+import { buildGoogleOAuthUrl, createGoogleOAuthState } from '@/api'
 import { Button } from '@/components/ui/button'
 
 interface GoogleSignInButtonProps {
@@ -19,7 +20,14 @@ export function GoogleSignInButton({
       window.location.assign(oauthUrl)
       return
     }
-    void navigate('/auth/google/callback?code=mock-google-oauth-code')
+    if (import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.MODE === 'test') {
+      const state = createGoogleOAuthState()
+      void navigate(
+        `/auth/google/callback?code=mock-google-oauth-code&state=${encodeURIComponent(state)}`,
+      )
+      return
+    }
+    toast.error('Login dengan Google belum dikonfigurasi pada server ini.')
   }
 
   return (
