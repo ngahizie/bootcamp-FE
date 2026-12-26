@@ -2,6 +2,11 @@ import { Suspense, lazy } from 'react'
 import { Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router'
 import { AdminLayout, type AdminNavTab } from '@/components/layout'
 import { LoginPage, RequireAuth, useAuth } from '@/features/auth'
+import {
+  CustomerLoginPage,
+  CustomerRegisterPage,
+  GoogleCallbackPage,
+} from '@/features/customerAuth'
 import { BookingPage } from '@/features/public/BookingPage'
 import { BusinessProfilePage } from '@/features/public/BusinessProfilePage'
 import { TicketPage } from '@/features/ticket/TicketPage'
@@ -123,6 +128,9 @@ export function AppRoutes() {
     <Suspense fallback={<AdminRouteFallback />}>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<CustomerLoginPage />} />
+        <Route path="/register" element={<CustomerRegisterPage />} />
+        <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
         <Route path="/ticket/:kode" element={<TicketRoute />} />
 
         <Route path="/admin/login" element={<LoginPage />} />

@@ -43,6 +43,7 @@ import {
 } from '@/data/umkmDirectory'
 import { formatDurasi, formatRupiah } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useOptionalCustomerAuth } from '@/features/customerAuth'
 
 type CustomerTab = 'home' | 'tiket' | 'aktivitas' | 'akun'
 
@@ -122,10 +123,12 @@ function readLocalBookings(): LocalBookingItem[] {
 
 export function HomePage() {
   const navigate = useNavigate()
+  const customerAuth = useOptionalCustomerAuth()
   const [activeTab, setActiveTab] = useState<CustomerTab>('home')
-  const [customerUser, setCustomerUser] = useState<CustomerProfile | null>(() =>
+  const [fallbackCustomer, setFallbackCustomer] = useState<CustomerProfile | null>(() =>
     readCustomerSession(),
   )
+  const customerUser = customerAuth ? customerAuth.customer : fallbackCustomer
   const [loginModalOpen, setLoginModalOpen] = useState(false)
   const [loginNama, setLoginNama] = useState('')
   const [loginEmail, setLoginEmail] = useState('')
@@ -145,7 +148,7 @@ export function HomePage() {
     setLoginModalOpen(true)
   }
 
-  const handleCustomerLogin = (event: FormEvent<HTMLFormElement>) => {
+  const handleCustomerLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const nama = loginNama.trim()
     const email = loginEmail.trim()
@@ -154,16 +157,30 @@ export function HomePage() {
       toast.error('Nama, email, dan nomor telepon wajib diisi.')
       return
     }
+    if (customerAuth && customerUser) {
+      try {
+        await customerAuth.updateProfile({ nama, email, telepon })
+        setLoginModalOpen(false)
+        toast.success('Profil pelanggan diperbarui.')
+        return
+      } catch {
+        // Fallback ke sesi lokal jika API belum tersedia
+      }
+    }
     const profile: CustomerProfile = { nama, email, telepon }
-    setCustomerUser(profile)
+    setFallbackCustomer(profile)
     saveCustomerSession(profile)
     setLoginModalOpen(false)
     toast.success(`Selamat datang, ${nama}!`)
   }
 
   const handleCustomerLogout = () => {
-    setCustomerUser(null)
-    saveCustomerSession(null)
+    if (customerAuth) {
+      void customerAuth.logout()
+    } else {
+      setFallbackCustomer(null)
+      saveCustomerSession(null)
+    }
     toast.info('Anda telah keluar dari akun pelanggan.')
   }
 
@@ -275,7 +292,7 @@ export function HomePage() {
             ) : (
               <button
                 type="button"
-                onClick={openLoginModal}
+                onClick={() => void navigate('/login')}
                 className="border-border bg-card hover:bg-muted/60 flex min-h-9 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 transition-colors"
               >
                 <span className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-full">
@@ -632,14 +649,14 @@ export function HomePage() {
           !customerUser ? (
             <section
               aria-labelledby="aktivitas-heading"
-              className="bg-card border-border mx-auto flex max-w-2xl flex-col items-center justify-center rounded-2xl border p-8 text-center shadow-2xs"
+              className="mx-auto flex min-h-[60svh] max-w-2xl flex-col items-center justify-center p-8 text-center"
             >
               <h1 id="aktivitas-heading" className="sr-only">
                 Aktivitas Antrean
               </h1>
               <Button
                 type="button"
-                onClick={openLoginModal}
+                onClick={() => void navigate('/login')}
                 className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 rounded-full px-8 font-semibold"
               >
                 Masuk
@@ -704,14 +721,14 @@ export function HomePage() {
           !customerUser ? (
             <section
               aria-labelledby="akun-heading"
-              className="bg-card border-border mx-auto flex max-w-2xl flex-col items-center justify-center rounded-2xl border p-8 text-center shadow-2xs"
+              className="mx-auto flex min-h-[60svh] max-w-2xl flex-col items-center justify-center p-8 text-center"
             >
               <h1 id="akun-heading" className="sr-only">
                 Akun Pelanggan
               </h1>
               <Button
                 type="button"
-                onClick={openLoginModal}
+                onClick={() => void navigate('/login')}
                 className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 rounded-full px-8 font-semibold"
               >
                 Masuk
@@ -835,7 +852,12 @@ export function HomePage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCustomerLogin} className="space-y-4">
+          <form
+            onSubmit={(event) => {
+              void handleCustomerLogin(event)
+            }}
+            className="space-y-4"
+          >
             <div className="space-y-1.5">
               <label htmlFor="customer-login-nama" className="text-foreground text-xs font-medium">
                 Nama Lengkap

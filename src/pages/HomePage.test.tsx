@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -113,20 +113,29 @@ describe('HomePage (Dashboard Pembeli)', () => {
     expect(within(mainArea).getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
     expect(screen.queryByText(/belum ada aktivitas reservasi/i)).not.toBeInTheDocument()
 
-    // Sebelum login, tab Akun hanya menampilkan tombol Masuk
+    // Sebelum login, tab Akun hanya menampilkan tombol Masuk yang mengarah ke /login
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     const masukBtn = within(mainArea).getByRole('button', { name: /^masuk$/i })
     expect(masukBtn).toBeInTheDocument()
-
-    // Klik Masuk lalu isi nama, email, dan nomor telepon
     await user.click(masukBtn)
-    await user.type(screen.getByLabelText(/nama lengkap/i), 'Budi Santoso')
-    await user.type(screen.getByLabelText(/email/i), 'budi@example.com')
-    await user.type(screen.getByLabelText(/nomor telepon/i), '081234567890')
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^masuk$/i }))
+    expect(screen.getByTestId('location-display')).toHaveTextContent('/login')
 
-    // Setelah login, header menampilkan nama akun dan tab Akun tampil seperti profil asli
+    // Simulasi sudah login di localStorage lalu render ulang untuk memeriksa tab Akun & Aktivitas
+    cleanup()
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-demo-1',
+        nama: 'Budi Santoso',
+        email: 'budi@example.com',
+        telepon: '081234567890',
+        provider: 'local',
+      }),
+    )
+    renderHome()
+
     expect(within(screen.getByRole('banner')).getByText('Budi Santoso')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^akun$/i }))
     expect(screen.getByRole('heading', { name: /budi santoso/i })).toBeInTheDocument()
     expect(screen.getByText('budi@example.com')).toBeInTheDocument()
     expect(screen.getByText('081234567890')).toBeInTheDocument()
@@ -138,7 +147,9 @@ describe('HomePage (Dashboard Pembeli)', () => {
     // Keluar dari akun kembali ke tombol Masuk
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     await user.click(screen.getByRole('button', { name: /^keluar$/i }))
-    expect(within(mainArea).getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('main')).getByRole('button', { name: /^masuk$/i }),
+    ).toBeInTheDocument()
 
     // Pindah ke tab Tiket dan submit kode booking
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
