@@ -649,7 +649,7 @@ export function HomePage() {
           !customerUser ? (
             <section
               aria-labelledby="aktivitas-heading"
-              className="bg-card border-border mx-auto flex max-w-2xl flex-col items-center justify-center rounded-2xl border p-8 text-center shadow-2xs"
+              className="mx-auto flex min-h-[60svh] max-w-2xl flex-col items-center justify-center p-8 text-center"
             >
               <h1 id="aktivitas-heading" className="sr-only">
                 Aktivitas Antrean
@@ -721,7 +721,7 @@ export function HomePage() {
           !customerUser ? (
             <section
               aria-labelledby="akun-heading"
-              className="bg-card border-border mx-auto flex max-w-2xl flex-col items-center justify-center rounded-2xl border p-8 text-center shadow-2xs"
+              className="mx-auto flex min-h-[60svh] max-w-2xl flex-col items-center justify-center p-8 text-center"
             >
               <h1 id="akun-heading" className="sr-only">
                 Akun Pelanggan
