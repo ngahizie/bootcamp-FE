@@ -14,12 +14,20 @@ Frontend (SPA) untuk MVP Sistem Reservasi & Antrean UMKM. Backend ada di repo te
 - Node.js ≥ 22
 - pnpm (`corepack enable` atau `npm i -g pnpm`)
 
-## Menjalankan
+## Menjalankan (< 10 Menit)
 
 ```bash
 pnpm install
+cp .env.example .env    # Default sudah memakai VITE_USE_MOCK=true
 pnpm dev                # http://localhost:5173
 ```
+
+### Akun & Rute Demo (Mode Mock)
+
+- **Profil Usaha Publik:** `/pangkas-rapi-studio`
+- **Booking Online:** `/pangkas-rapi-studio/book`
+- **Cek Tiket Publik:** `/ticket/INV-P6Q7R8`
+- **Login Admin:** `/admin/login` (`owner@pangkasrapi.test` / `demo12345`)
 
 ## Environment
 
@@ -79,6 +87,10 @@ Untuk memeriksa kerentanan dependensi produksi (bersifat peringatan / non-blocki
 ```bash
 pnpm audit --prod
 ```
+
+## UAT & Checklist Integrasi BE
+
+Checklist UAT end-to-end serta catatan hasil uji integrasi ke backend asli (`https://api.vii.web.id`) terdokumentasi di [`docs/uat.md`](docs/uat.md).
 
 ## Struktur Folder
 
