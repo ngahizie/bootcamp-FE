@@ -3,7 +3,7 @@ import { QueryProvider } from '@/api'
 import App from './App'
 
 describe('App', () => {
-  it('menampilkan halaman beranda dengan tautan profil demo dan login admin', () => {
+  it('menampilkan halaman beranda dengan tautan profil demo dan tombol masuk pelanggan', () => {
     render(
       <QueryProvider>
         <App />
@@ -15,9 +15,6 @@ describe('App', () => {
       'href',
       '/pangkas-rapi-studio',
     )
-    expect(screen.getByRole('link', { name: /masuk dashboard admin/i })).toHaveAttribute(
-      'href',
-      '/admin/login',
-    )
+    expect(screen.getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
   })
 })

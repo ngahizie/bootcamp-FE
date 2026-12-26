@@ -1,21 +1,942 @@
-import { Link } from 'react-router'
+import {
+  CalendarCheck2Icon,
+  CheckIcon,
+  ChevronRightIcon,
+  ClipboardListIcon,
+  ClockIcon,
+  HomeIcon,
+  LocateFixedIcon,
+  LogOutIcon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
+  SearchIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  StarIcon,
+  StoreIcon,
+  TicketIcon,
+  UserRoundIcon,
+  XIcon,
+} from 'lucide-react'
+import { useMemo, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { toast } from 'sonner'
+import { EmptyState } from '@/components/shared'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import {
+  UMKM_CATEGORIES,
+  UMKM_DIRECTORY,
+  filterAndSortUmkm,
+  formatDistanceKm,
+  type Coordinates,
+  type UmkmCategoryFilter,
+  type UmkmSortOption,
+} from '@/data/umkmDirectory'
+import { formatDurasi, formatRupiah } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+type CustomerTab = 'home' | 'tiket' | 'aktivitas' | 'akun'
+
+interface CustomerProfile {
+  nama: string
+  email: string
+  telepon: string
+}
+
+interface LocalBookingItem {
+  id: string
+  kode_booking: string
+  nama_pelanggan?: string
+  status?: string
+  waktu_mulai?: string
+}
+
+const CUSTOMER_SESSION_KEY = 'siram_customer_session_v1'
+
+function readCustomerSession(): CustomerProfile | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(CUSTOMER_SESSION_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CustomerProfile>
+    if (
+      typeof parsed.nama === 'string' &&
+      parsed.nama.trim() &&
+      typeof parsed.email === 'string' &&
+      parsed.email.trim() &&
+      typeof parsed.telepon === 'string' &&
+      parsed.telepon.trim()
+    ) {
+      return {
+        nama: parsed.nama.trim(),
+        email: parsed.email.trim(),
+        telepon: parsed.telepon.trim(),
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function saveCustomerSession(profile: CustomerProfile | null) {
+  if (typeof window === 'undefined') return
+  try {
+    if (profile) {
+      window.localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(profile))
+    } else {
+      window.localStorage.removeItem(CUSTOMER_SESSION_KEY)
+    }
+  } catch {
+    // Abaikan jika storage tidak tersedia
+  }
+}
+
+function getInitials(nama: string): string {
+  const parts = nama.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'P'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
+function readLocalBookings(): LocalBookingItem[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem('bootcamp_mock_db_v2')
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as { bookings?: LocalBookingItem[] }
+    return Array.isArray(parsed.bookings) ? parsed.bookings.slice(0, 8) : []
+  } catch {
+    return []
+  }
+}
 
 export function HomePage() {
+  const navigate = useNavigate()
+  const [activeTab, setActiveTab] = useState<CustomerTab>('home')
+  const [customerUser, setCustomerUser] = useState<CustomerProfile | null>(() =>
+    readCustomerSession(),
+  )
+  const [loginModalOpen, setLoginModalOpen] = useState(false)
+  const [loginNama, setLoginNama] = useState('')
+  const [loginEmail, setLoginEmail] = useState('')
+  const [loginTelepon, setLoginTelepon] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<UmkmCategoryFilter>('all')
+  const [sortBy, setSortBy] = useState<UmkmSortOption>('nearest')
+  const [userCoords, setUserCoords] = useState<Coordinates | null>(null)
+  const [locating, setLocating] = useState(false)
+  const [ticketCodeInput, setTicketCodeInput] = useState('')
+  const localBookings = useMemo(() => readLocalBookings(), [])
+
+  const openLoginModal = () => {
+    setLoginNama(customerUser?.nama ?? '')
+    setLoginEmail(customerUser?.email ?? '')
+    setLoginTelepon(customerUser?.telepon ?? '')
+    setLoginModalOpen(true)
+  }
+
+  const handleCustomerLogin = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const nama = loginNama.trim()
+    const email = loginEmail.trim()
+    const telepon = loginTelepon.trim()
+    if (!nama || !email || !telepon) {
+      toast.error('Nama, email, dan nomor telepon wajib diisi.')
+      return
+    }
+    const profile: CustomerProfile = { nama, email, telepon }
+    setCustomerUser(profile)
+    saveCustomerSession(profile)
+    setLoginModalOpen(false)
+    toast.success(`Selamat datang, ${nama}!`)
+  }
+
+  const handleCustomerLogout = () => {
+    setCustomerUser(null)
+    saveCustomerSession(null)
+    toast.info('Anda telah keluar dari akun pelanggan.')
+  }
+
+  const filteredUmkm = useMemo(
+    () =>
+      filterAndSortUmkm(UMKM_DIRECTORY, {
+        query: searchQuery,
+        category: selectedCategory,
+        sortBy,
+        userCoords,
+      }),
+    [searchQuery, selectedCategory, sortBy, userCoords],
+  )
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<UmkmCategoryFilter, number> = {
+      all: UMKM_DIRECTORY.length,
+      'fashion-style': 0,
+      health: 0,
+      'restaurant-cafe': 0,
+    }
+    for (const item of UMKM_DIRECTORY) {
+      counts[item.category] += 1
+    }
+    return counts
+  }, [])
+
+  const hasActiveFilters = searchQuery.trim().length > 0 || selectedCategory !== 'all'
+
+  const handleUseMyLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      toast.info('Browser belum mendukung deteksi lokasi, memakai lokasi default Bandung.')
+      return
+    }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserCoords({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        })
+        setSortBy('nearest')
+        setLocating(false)
+        toast.success('Jarak UMKM diperbarui sesuai lokasi Anda.')
+      },
+      () => {
+        setLocating(false)
+        toast.info('Izin lokasi belum aktif, menampilkan estimasi jarak area Bandung.')
+      },
+      { timeout: 6_000 },
+    )
+  }
+
+  const handleResetFilters = () => {
+    setSearchQuery('')
+    setSelectedCategory('all')
+    setSortBy('nearest')
+  }
+
+  const handleCheckTicket = (event: FormEvent) => {
+    event.preventDefault()
+    const cleaned = ticketCodeInput.trim().replace(/^#/, '').toUpperCase()
+    if (!cleaned) {
+      toast.error('Masukkan kode booking terlebih dahulu (contoh: INV-P6Q7R8).')
+      return
+    }
+    void navigate(`/ticket/${encodeURIComponent(cleaned)}`)
+  }
+
+  const locationLabel = locating
+    ? 'Mencari lokasi Anda...'
+    : userCoords
+      ? 'Lokasi Terdeteksi • Sekitar Anda'
+      : 'Bandung • Buah Batu, Braga, Dago & Sekitarnya'
+
   return (
-    <main className="mx-auto flex min-h-svh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-2xl font-bold tracking-tight">Reservasi &amp; Antrean UMKM</h1>
-      <p className="text-muted-foreground text-sm">
-        Pilih halaman demo usaha atau masuk ke dashboard pemilik usaha.
-      </p>
-      <div className="flex w-full flex-col gap-2">
-        <Button asChild className="h-11 w-full">
-          <Link to="/pangkas-rapi-studio">Lihat Profil Pangkas Rapi Studio</Link>
-        </Button>
-        <Button asChild variant="outline" className="h-11 w-full">
-          <Link to="/admin/login">Masuk Dashboard Admin</Link>
-        </Button>
-      </div>
-    </main>
+    <div className="bg-background text-foreground flex min-h-svh flex-col">
+      {/* Header putih bersih ala GrabFood (non-fixed) */}
+      <header className="border-border bg-card border-b">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="bg-brand-accent text-brand-accent-foreground flex size-9 items-center justify-center rounded-xl text-sm font-extrabold tracking-tight shadow-xs">
+              S
+            </span>
+            <div className="leading-tight">
+              <span className="text-brand-accent block text-lg font-extrabold tracking-tight">
+                SIRAM
+              </span>
+              <span className="text-muted-foreground hidden text-[11px] font-medium sm:block">
+                Sistem Reservasi &amp; Antrean UMKM
+              </span>
+            </div>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            {customerUser ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab('akun')}
+                className="border-border bg-card hover:bg-muted/60 flex min-h-9 max-w-48 items-center gap-2 rounded-full border py-1 pr-3 pl-1 transition-colors"
+              >
+                <span className="bg-brand-accent text-brand-accent-foreground flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+                  {getInitials(customerUser.nama)}
+                </span>
+                <span className="text-foreground truncate text-xs font-semibold">
+                  {customerUser.nama}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={openLoginModal}
+                className="border-border bg-card hover:bg-muted/60 flex min-h-9 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 transition-colors"
+              >
+                <span className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-full">
+                  <UserRoundIcon className="size-4" aria-hidden="true" />
+                </span>
+                <span className="text-foreground text-xs font-semibold">Masuk</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        {activeTab === 'home' ? (
+          <>
+            {/* Blok Lokasi + Searchbar + Kartu Foto Kategori ala GrabFood */}
+            <section className="bg-card border-border space-y-4 rounded-2xl border p-4 shadow-2xs sm:p-5">
+              {/* Bar Lokasi */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={handleUseMyLocation}
+                  disabled={locating}
+                  className="bg-muted/60 hover:bg-muted flex min-h-11 flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors"
+                >
+                  <span className="text-muted-foreground shrink-0 text-xs font-medium">Lokasi</span>
+                  <MapPinIcon className="size-4 shrink-0 text-rose-500" aria-hidden="true" />
+                  <span className="text-foreground truncate text-xs font-semibold sm:text-sm">
+                    {locationLabel}
+                  </span>
+                </button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleUseMyLocation}
+                  disabled={locating}
+                  className="min-h-11 shrink-0 gap-1.5 rounded-xl"
+                >
+                  <LocateFixedIcon className="text-brand-accent size-4" aria-hidden="true" />
+                  <span>{locating ? 'Mencari...' : 'Gunakan GPS'}</span>
+                </Button>
+              </div>
+
+              {/* Searchbar Pill Abu Lembut ala GrabFood */}
+              <div className="relative">
+                <SearchIcon
+                  className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  aria-label="Cari UMKM, layanan, atau lokasi"
+                  placeholder="Cari UMKM, layanan, atau area (mis. potong rambut, klinik, kopi)"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  className="bg-muted/70 placeholder:text-muted-foreground h-11 rounded-full border-0 pr-10 pl-10 text-sm focus-visible:bg-white focus-visible:ring-2"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    aria-label="Hapus pencarian"
+                    onClick={() => setSearchQuery('')}
+                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full"
+                  >
+                    <XIcon className="size-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Kartu Foto Kategori ala GrabFood */}
+              <div
+                role="group"
+                aria-label="Kategori UMKM"
+                className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3"
+              >
+                {UMKM_CATEGORIES.map((category) => {
+                  const isSelected = selectedCategory === category.id
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedCategory(category.id)}
+                      className={cn(
+                        'group focus-visible:ring-ring relative h-20 overflow-hidden rounded-xl text-left transition-all outline-none focus-visible:ring-2 sm:h-24',
+                        isSelected
+                          ? 'ring-brand-accent ring-2 ring-offset-2'
+                          : 'opacity-90 hover:opacity-100',
+                      )}
+                    >
+                      <img
+                        src={category.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div
+                        className={cn(
+                          'absolute inset-0 transition-colors',
+                          isSelected ? 'bg-emerald-950/60' : 'bg-black/50 group-hover:bg-black/45',
+                        )}
+                      />
+                      <div className="relative z-10 flex h-full flex-col justify-between p-2.5 text-white sm:p-3">
+                        <span className="self-end rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold backdrop-blur-xs">
+                          {categoryCounts[category.id]}
+                        </span>
+                        <span className="text-xs leading-tight font-bold drop-shadow-xs sm:text-sm">
+                          {category.shortLabel}
+                        </span>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+
+            {/* Heading & Filter Jarak / Urutan */}
+            <section aria-labelledby="umkm-list-heading" className="space-y-4">
+              <div className="space-y-1">
+                <div className="text-muted-foreground flex items-center gap-1 text-xs">
+                  <span className="text-brand-accent font-medium">Beranda</span>
+                  <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+                  <span>
+                    {UMKM_CATEGORIES.find((c) => c.id === selectedCategory)?.label ?? 'Semua UMKM'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h1
+                    id="umkm-list-heading"
+                    className="text-foreground text-xl font-bold tracking-tight sm:text-2xl"
+                  >
+                    SIRAM: Sistem Reservasi &amp; Antrean UMKM di{' '}
+                    <span className="text-brand-accent">
+                      {userCoords ? 'Sekitar Anda' : 'Bandung'}
+                    </span>
+                  </h1>
+                  {hasActiveFilters ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleResetFilters}
+                      className="text-brand-accent min-h-9"
+                    >
+                      Reset Filter
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+
+              {/* Chip Urutan */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-muted-foreground mr-1 inline-flex items-center gap-1 text-xs font-medium">
+                  <SlidersHorizontalIcon className="size-3.5" aria-hidden="true" />
+                  Urutkan:
+                </span>
+                {(
+                  [
+                    { id: 'nearest', label: 'Terdekat' },
+                    { id: 'rating', label: 'Rating Tertinggi' },
+                  ] as ReadonlyArray<{ id: UmkmSortOption; label: string }>
+                ).map((option) => {
+                  const isSelected = sortBy === option.id
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setSortBy(option.id)}
+                      className={cn(
+                        'min-h-9 rounded-full border px-3 text-xs font-medium transition-colors',
+                        isSelected
+                          ? 'border-brand-accent bg-brand-accent/10 text-brand-accent font-semibold'
+                          : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Daftar Card UMKM ala GrabFood (Horizontal Thumbnail + Verified Check + Badge Hijau) */}
+              {filteredUmkm.length === 0 ? (
+                <EmptyState
+                  icon={<StoreIcon className="size-6" aria-hidden="true" />}
+                  title="Tidak ada UMKM yang cocok"
+                  description="Coba ubah kata kunci pencarian, kategori, atau perluas batas jarak pencarian Anda."
+                  action={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleResetFilters}
+                      className="min-h-11 rounded-full"
+                    >
+                      Tampilkan Semua UMKM
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredUmkm.map((umkm) => (
+                    <article
+                      key={umkm.slug}
+                      data-testid={`umkm-card-${umkm.slug}`}
+                      className="bg-card border-border hover:border-brand-accent/50 group flex gap-3.5 rounded-2xl border p-3 shadow-2xs transition-all hover:shadow-md"
+                    >
+                      {/* Thumbnail Foto Kotak ala GrabFood */}
+                      <Link
+                        to={`/${umkm.slug}`}
+                        aria-hidden="true"
+                        tabIndex={-1}
+                        className="bg-muted relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28"
+                      >
+                        <img
+                          src={umkm.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <span className="bg-brand-accent text-brand-accent-foreground absolute top-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold shadow-2xs">
+                          {umkm.accentBadge}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="bg-brand-accent text-brand-accent-foreground absolute right-1.5 bottom-1.5 flex size-5 items-center justify-center rounded-full border-2 border-white shadow-2xs"
+                        >
+                          <CheckIcon className="size-3 stroke-[3]" />
+                        </span>
+                      </Link>
+
+                      {/* Detail UMKM */}
+                      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+                        <div className="space-y-1">
+                          <Link
+                            to={`/${umkm.slug}`}
+                            className="text-foreground group-hover:text-brand-accent line-clamp-1 text-sm leading-snug font-bold transition-colors sm:text-base"
+                          >
+                            {umkm.nama_usaha}
+                          </Link>
+                          <p className="text-muted-foreground line-clamp-1 text-xs">
+                            {umkm.categoryLabel} • {umkm.highlights[0]}
+                          </p>
+
+                          {/* Rating • Durasi • Jarak persis seperti GrabFood */}
+                          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
+                            <span className="text-foreground inline-flex items-center gap-1 font-semibold">
+                              <StarIcon
+                                className="size-3.5 fill-amber-400 text-amber-400"
+                                aria-hidden="true"
+                              />
+                              {umkm.rating.toFixed(1)}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <ClockIcon className="size-3 shrink-0" aria-hidden="true" />
+                              {formatDurasi(umkm.estimatedDurationMin)}
+                            </span>
+                            <span data-testid={`distance-${umkm.slug}`}>
+                              • {formatDistanceKm(umkm.distanceKm)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Harga & Aksi Cepat */}
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <span className="text-brand-accent truncate text-xs font-bold tabular-nums">
+                            {umkm.startingPrice === 0
+                              ? 'Gratis'
+                              : `Mulai ${formatRupiah(umkm.startingPrice)}`}
+                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <Button
+                              asChild
+                              size="sm"
+                              className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 h-8 rounded-full px-3 text-xs font-semibold"
+                            >
+                              <Link to={`/${umkm.slug}/book`}>Booking</Link>
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        ) : null}
+
+        {activeTab === 'tiket' ? (
+          <section
+            id="cek-tiket"
+            aria-labelledby="check-ticket-heading"
+            className="bg-card border-border mx-auto max-w-2xl space-y-5 rounded-2xl border p-5 shadow-2xs sm:p-6"
+          >
+            <div className="flex items-start gap-3">
+              <div className="bg-brand-accent/10 text-brand-accent flex size-11 shrink-0 items-center justify-center rounded-xl">
+                <TicketIcon className="size-5" aria-hidden="true" />
+              </div>
+              <div>
+                <h1
+                  id="check-ticket-heading"
+                  className="text-foreground text-lg font-bold tracking-tight sm:text-xl"
+                >
+                  Cek Status Tiket
+                </h1>
+                <p className="text-muted-foreground mt-1 text-xs sm:text-sm">
+                  Masukkan kode booking untuk memantau posisi antrean dan status layanan secara
+                  real-time tanpa perlu chat admin.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleCheckTicket} className="flex flex-col gap-2.5 sm:flex-row">
+              <Input
+                type="text"
+                aria-label="Kode booking tiket"
+                placeholder="Contoh: INV-P6Q7R8"
+                value={ticketCodeInput}
+                onChange={(event) => setTicketCodeInput(event.target.value)}
+                className="min-h-11 flex-1 rounded-full font-mono uppercase"
+              />
+              <Button
+                type="submit"
+                className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 shrink-0 gap-1.5 rounded-full px-5"
+              >
+                <CalendarCheck2Icon className="size-4" aria-hidden="true" />
+                Cek Tiket
+              </Button>
+            </form>
+
+            <div className="border-border border-t pt-4">
+              <p className="text-muted-foreground mb-2 text-xs font-medium">
+                Akses cepat tiket contoh:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {['INV-P6Q7R8', 'INV-G8H9J2'].map((sampleCode) => (
+                  <Link
+                    key={sampleCode}
+                    to={`/ticket/${sampleCode}`}
+                    className="border-border bg-muted/50 hover:border-brand-accent hover:text-brand-accent rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition-colors"
+                  >
+                    #{sampleCode}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {activeTab === 'aktivitas' ? (
+          !customerUser ? (
+            <section
+              aria-labelledby="aktivitas-heading"
+              className="bg-card border-border mx-auto flex max-w-2xl flex-col items-center justify-center rounded-2xl border p-8 text-center shadow-2xs"
+            >
+              <h1 id="aktivitas-heading" className="sr-only">
+                Aktivitas Antrean
+              </h1>
+              <Button
+                type="button"
+                onClick={openLoginModal}
+                className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 rounded-full px-8 font-semibold"
+              >
+                Masuk
+              </Button>
+            </section>
+          ) : (
+            <section aria-labelledby="aktivitas-heading" className="mx-auto max-w-2xl space-y-4">
+              <div>
+                <h1
+                  id="aktivitas-heading"
+                  className="text-foreground text-lg font-bold tracking-tight sm:text-xl"
+                >
+                  Aktivitas Antrean
+                </h1>
+                <p className="text-muted-foreground mt-0.5 text-xs sm:text-sm">
+                  Riwayat reservasi dan antrean aktif untuk {customerUser.nama}.
+                </p>
+              </div>
+
+              {localBookings.length === 0 ? (
+                <EmptyState
+                  icon={<ClipboardListIcon className="size-5" aria-hidden="true" />}
+                  title="Belum ada aktivitas reservasi"
+                  description="Pilih UMKM favorit Anda di tab Home untuk membuat reservasi pertama."
+                  action={
+                    <Button
+                      type="button"
+                      onClick={() => setActiveTab('home')}
+                      className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 rounded-full"
+                    >
+                      Jelajahi UMKM
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="space-y-3">
+                  {localBookings.map((booking) => (
+                    <article
+                      key={booking.id}
+                      className="bg-card border-border flex items-center justify-between gap-3 rounded-2xl border p-4 shadow-2xs"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-foreground font-mono text-sm font-bold">
+                          #{booking.kode_booking}
+                        </p>
+                        <p className="text-muted-foreground truncate text-xs">
+                          {booking.nama_pelanggan ?? 'Pelanggan'} • {booking.status ?? 'TERJADWAL'}
+                        </p>
+                      </div>
+                      <Button asChild size="sm" variant="outline" className="shrink-0 rounded-full">
+                        <Link to={`/ticket/${booking.kode_booking}`}>Lihat Tiket</Link>
+                      </Button>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )
+        ) : null}
+
+        {activeTab === 'akun' ? (
+          !customerUser ? (
+            <section
+              aria-labelledby="akun-heading"
+              className="bg-card border-border mx-auto flex max-w-2xl flex-col items-center justify-center rounded-2xl border p-8 text-center shadow-2xs"
+            >
+              <h1 id="akun-heading" className="sr-only">
+                Akun Pelanggan
+              </h1>
+              <Button
+                type="button"
+                onClick={openLoginModal}
+                className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 rounded-full px-8 font-semibold"
+              >
+                Masuk
+              </Button>
+            </section>
+          ) : (
+            <section aria-labelledby="akun-heading" className="mx-auto max-w-2xl space-y-4">
+              {/* Kartu Header Profil Pelanggan */}
+              <div className="bg-card border-border flex items-center justify-between gap-4 rounded-2xl border p-5 shadow-2xs">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="bg-brand-accent text-brand-accent-foreground flex size-14 shrink-0 items-center justify-center rounded-full text-lg font-extrabold shadow-xs">
+                    {getInitials(customerUser.nama)}
+                  </div>
+                  <div className="min-w-0">
+                    <h1
+                      id="akun-heading"
+                      className="text-foreground truncate text-lg font-bold tracking-tight sm:text-xl"
+                    >
+                      {customerUser.nama}
+                    </h1>
+                    <p className="text-brand-accent mt-0.5 inline-flex items-center gap-1 text-xs font-semibold">
+                      <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
+                      Akun Pelanggan SIRAM
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={openLoginModal}
+                  className="shrink-0 rounded-full text-xs"
+                >
+                  Ubah Profil
+                </Button>
+              </div>
+
+              {/* Informasi Akun */}
+              <div className="bg-card border-border divide-border divide-y rounded-2xl border shadow-2xs">
+                <div className="flex items-center gap-3 p-4">
+                  <UserRoundIcon
+                    className="text-muted-foreground size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-muted-foreground text-xs">Nama Lengkap</p>
+                    <p className="text-foreground truncate text-sm font-semibold">
+                      {customerUser.nama}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-4">
+                  <MailIcon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-muted-foreground text-xs">Email</p>
+                    <p className="text-foreground truncate text-sm font-semibold">
+                      {customerUser.email}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-4">
+                  <PhoneIcon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-muted-foreground text-xs">Nomor Telepon</p>
+                    <p className="text-foreground truncate text-sm font-semibold tabular-nums">
+                      {customerUser.telepon}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <MapPinIcon className="size-4 shrink-0 text-rose-500" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="text-muted-foreground text-xs">Lokasi Pencarian</p>
+                      <p className="text-foreground truncate text-sm font-medium">
+                        {locationLabel}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleUseMyLocation}
+                    disabled={locating}
+                    className="rounded-full text-xs"
+                  >
+                    <LocateFixedIcon className="mr-1.5 size-3.5" aria-hidden="true" />
+                    {locating ? 'Mendeteksi...' : 'Perbarui'}
+                  </Button>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCustomerLogout}
+                className="text-destructive hover:text-destructive min-h-11 w-full gap-2 rounded-2xl"
+              >
+                <LogOutIcon className="size-4" aria-hidden="true" />
+                Keluar
+              </Button>
+            </section>
+          )
+        ) : null}
+      </main>
+
+      {/* Dialog Masuk / Profil Pelanggan */}
+      <Dialog open={loginModalOpen} onOpenChange={setLoginModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {customerUser ? 'Perbarui Profil Pelanggan' : 'Masuk Akun Pelanggan'}
+            </DialogTitle>
+            <DialogDescription>
+              Lengkapi nama, email, dan nomor telepon Anda untuk mengakses aktivitas antrean dan
+              profil akun.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCustomerLogin} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="customer-login-nama" className="text-foreground text-xs font-medium">
+                Nama Lengkap
+              </label>
+              <Input
+                id="customer-login-nama"
+                type="text"
+                required
+                placeholder="Contoh: Budi Santoso"
+                value={loginNama}
+                onChange={(event) => setLoginNama(event.target.value)}
+                className="min-h-10"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="customer-login-email" className="text-foreground text-xs font-medium">
+                Email
+              </label>
+              <Input
+                id="customer-login-email"
+                type="email"
+                required
+                placeholder="budi@email.com"
+                value={loginEmail}
+                onChange={(event) => setLoginEmail(event.target.value)}
+                className="min-h-10"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="customer-login-telepon"
+                className="text-foreground text-xs font-medium"
+              >
+                Nomor Telepon
+              </label>
+              <Input
+                id="customer-login-telepon"
+                type="tel"
+                required
+                placeholder="081234567890"
+                value={loginTelepon}
+                onChange={(event) => setLoginTelepon(event.target.value)}
+                className="min-h-10"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 w-full rounded-full font-semibold"
+            >
+              {customerUser ? 'Simpan Profil' : 'Masuk'}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bottom Navigation ala Gojek/Grab */}
+      <nav
+        aria-label="Navigasi utama pelanggan"
+        className="border-border bg-card/95 sticky bottom-0 z-20 border-t backdrop-blur-sm"
+      >
+        <div className="mx-auto grid max-w-2xl grid-cols-4 px-2 py-1.5">
+          {(
+            [
+              { id: 'home', label: 'Home', icon: HomeIcon },
+              { id: 'tiket', label: 'Tiket', icon: TicketIcon },
+              { id: 'aktivitas', label: 'Aktivitas', icon: ClipboardListIcon },
+              { id: 'akun', label: 'Akun', icon: UserRoundIcon },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon
+            const isActive = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={cn(
+                  'flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-[11px] transition-colors',
+                  isActive
+                    ? 'text-brand-accent font-bold'
+                    : 'text-muted-foreground hover:text-foreground font-medium',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex h-7 w-11 items-center justify-center rounded-full transition-colors',
+                    isActive ? 'bg-brand-accent text-brand-accent-foreground shadow-2xs' : '',
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <span>{tab.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </nav>
+    </div>
   )
 }

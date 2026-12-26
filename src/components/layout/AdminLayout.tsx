@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { ClipboardListIcon, LogOutIcon, ScissorsIcon, SettingsIcon } from 'lucide-react'
+import { ClipboardListIcon, LogOutIcon, ScissorsIcon, SettingsIcon, StoreIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
@@ -44,57 +44,66 @@ export function AdminLayout({
 
   return (
     <div style={accentStyle} className="bg-background text-foreground flex min-h-svh flex-col">
-      <header className="border-border bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-20 border-b backdrop-blur">
-        <div className="mx-auto flex min-h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-          <div className="min-w-0">
-            <p className="text-muted-foreground truncate text-xs font-medium">{businessName}</p>
-            <p className="text-foreground truncate text-base font-bold tracking-tight">
-              {title ?? NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'Admin'}
-            </p>
+      <header className="border-border bg-card border-b">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="bg-brand-accent text-brand-accent-foreground flex size-10 shrink-0 items-center justify-center rounded-xl shadow-xs">
+                <StoreIcon className="size-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-muted-foreground truncate text-xs font-medium">{businessName}</p>
+                <p className="text-foreground truncate text-base font-bold tracking-tight sm:text-lg">
+                  {title ?? NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'Admin'}
+                </p>
+              </div>
+            </div>
+            {headerAction ? <div className="shrink-0 md:hidden">{headerAction}</div> : null}
           </div>
-          {headerAction ? <div className="shrink-0">{headerAction}</div> : null}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end">
+            {headerAction ? <div className="hidden shrink-0 md:block">{headerAction}</div> : null}
+
+            <nav
+              aria-label="Navigasi admin"
+              className="flex w-full flex-wrap items-center gap-1.5 md:w-auto"
+            >
+              {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+                const isActive = activeTab === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onNavigate(id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'focus-visible:ring-ring inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 sm:text-sm md:flex-initial',
+                      isActive
+                        ? 'bg-brand-accent text-brand-accent-foreground shadow-xs'
+                        : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
+                    )}
+                  >
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{label}</span>
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                onClick={onLogout}
+                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 sm:text-sm"
+              >
+                <LogOutIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">Keluar</span>
+              </button>
+            </nav>
+          </div>
         </div>
       </header>
 
-      <main className={cn('mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-24 sm:px-6', className)}>
+      <main className={cn('mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8', className)}>
         {children}
       </main>
-
-      <nav
-        aria-label="Navigasi admin"
-        className="border-border bg-background/95 supports-[backdrop-filter]:bg-background/85 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur"
-      >
-        <div className="mx-auto grid w-full max-w-5xl grid-cols-4 px-1">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const isActive = activeTab === id
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onNavigate(id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={cn(
-                  'focus-visible:ring-ring flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-2 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset',
-                  isActive
-                    ? 'text-brand-accent'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                )}
-              >
-                <Icon className="size-5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
-              </button>
-            )
-          })}
-          <button
-            type="button"
-            onClick={onLogout}
-            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-md px-2 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
-          >
-            <LogOutIcon className="size-5 shrink-0" aria-hidden="true" />
-            <span className="truncate">Keluar</span>
-          </button>
-        </div>
-      </nav>
     </div>
   )
 }

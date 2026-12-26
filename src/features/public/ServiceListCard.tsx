@@ -1,4 +1,4 @@
-import { ClockIcon } from 'lucide-react'
+import { ClockIcon, SparklesIcon } from 'lucide-react'
 import type { Service } from '@/api/types'
 import { PriceTag } from '@/components/shared'
 import { Button } from '@/components/ui/button'
@@ -12,23 +12,32 @@ export interface ServiceListCardProps {
 
 export function ServiceListCard({ service, bookingHref }: ServiceListCardProps) {
   return (
-    <Card className="gap-0 py-0">
+    <Card className="hover:border-brand-accent/50 group gap-0 rounded-2xl py-0 shadow-xs transition-all hover:shadow-sm">
       <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="text-foreground text-base leading-snug font-semibold">
-            {service.nama_layanan}
-          </h3>
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <PriceTag amount={service.harga} className="text-foreground" />
-            <span className="inline-flex items-center gap-1">
-              <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
-              {formatDurasi(service.durasi_menit)}
-            </span>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <div className="bg-brand-accent/10 text-brand-accent mt-0.5 hidden size-10 shrink-0 items-center justify-center rounded-xl sm:flex">
+            <SparklesIcon className="size-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <h3 className="text-foreground group-hover:text-brand-accent text-base leading-snug font-semibold transition-colors">
+              {service.nama_layanan}
+            </h3>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              {service.harga === 0 ? (
+                <span className="text-brand-accent font-bold">Gratis Reservasi</span>
+              ) : (
+                <PriceTag amount={service.harga} className="text-brand-accent font-bold" />
+              )}
+              <span className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium">
+                <ClockIcon className="size-3 shrink-0" aria-hidden="true" />
+                {formatDurasi(service.durasi_menit)}
+              </span>
+            </div>
           </div>
         </div>
         <Button
           asChild
-          className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 w-full shrink-0 sm:w-auto"
+          className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 w-full shrink-0 rounded-full px-6 font-semibold shadow-xs sm:w-auto"
         >
           <a href={bookingHref}>Booking</a>
         </Button>

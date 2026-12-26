@@ -109,7 +109,7 @@ export function TicketPage({ kode: propKode }: TicketPageProps) {
           }}
         />
       ) : ticket ? (
-        <div className="space-y-4">
+        <div className="mx-auto w-full max-w-xl space-y-4">
           {/* Bar indikator polling & refresh manual */}
           <div className="border-border bg-muted/40 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs print:hidden">
             <div className="min-w-0 space-y-0.5" aria-live="polite">
