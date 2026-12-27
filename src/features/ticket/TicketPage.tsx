@@ -1,5 +1,6 @@
 import { RefreshCwIcon, SearchXIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { getFriendlyErrorMessage, isApiError } from '@/api'
 import { PublicLayout } from '@/components/layout'
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/shared'
@@ -73,10 +74,10 @@ export function TicketPage({ kode: propKode }: TicketPageProps) {
   const footerContent = ticket ? (
     <div className="flex flex-col gap-2 print:hidden">
       <Button asChild className="min-h-11 w-full">
-        <a href={`/${encodeURIComponent(ticket.business.slug)}/book`}>Pesan Jadwal Lain</a>
+        <Link to={`/${encodeURIComponent(ticket.business.slug)}/book`}>Pesan Jadwal Lain</Link>
       </Button>
       <Button asChild variant="ghost" className="min-h-11 w-full">
-        <a href={`/${encodeURIComponent(ticket.business.slug)}`}>Lihat Profil Usaha</a>
+        <Link to={`/${encodeURIComponent(ticket.business.slug)}`}>Lihat Profil Usaha</Link>
       </Button>
     </div>
   ) : undefined
@@ -96,7 +97,7 @@ export function TicketPage({ kode: propKode }: TicketPageProps) {
           }
           action={
             <Button asChild variant="outline" className="min-h-11">
-              <a href="/">Kembali ke Beranda</a>
+              <Link to="/">Kembali ke Beranda</Link>
             </Button>
           }
         />

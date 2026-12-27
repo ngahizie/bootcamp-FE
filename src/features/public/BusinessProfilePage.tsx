@@ -12,6 +12,7 @@ import {
   StoreIcon,
 } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
+import { Link } from 'react-router'
 import { getFriendlyErrorMessage, isApiError } from '@/api'
 import { PublicLayout } from '@/components/layout'
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/shared'
@@ -70,7 +71,7 @@ function isSafeHttpUrl(url: string | null): url is string {
   if (!url) return false
   try {
     const parsed = new URL(url)
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+    return parsed.protocol === 'https:'
   } catch {
     return false
   }
@@ -209,9 +210,9 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
           <p className="text-muted-foreground">
             Reservasi online cepat &amp; tanpa antre lama di {business.nama_usaha}.
           </p>
-          <a href="/" className="text-brand-accent font-medium underline-offset-4 hover:underline">
+          <Link to="/" className="text-brand-accent font-medium underline-offset-4 hover:underline">
             Jelajahi UMKM Lainnya
-          </a>
+          </Link>
         </div>
       }
     >

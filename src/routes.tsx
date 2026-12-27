@@ -7,12 +7,20 @@ import {
   CustomerRegisterPage,
   GoogleCallbackPage,
 } from '@/features/customerAuth'
-import { BookingPage } from '@/features/public/BookingPage'
-import { BusinessProfilePage } from '@/features/public/BusinessProfilePage'
-import { TicketPage } from '@/features/ticket/TicketPage'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
+const BookingPage = lazy(() =>
+  import('@/features/public/BookingPage').then((m) => ({ default: m.BookingPage })),
+)
+const BusinessProfilePage = lazy(() =>
+  import('@/features/public/BusinessProfilePage').then((m) => ({
+    default: m.BusinessProfilePage,
+  })),
+)
+const TicketPage = lazy(() =>
+  import('@/features/ticket/TicketPage').then((m) => ({ default: m.TicketPage })),
+)
 const LandingPage = lazy(() =>
   import('@/pages/LandingPage').then((m) => ({ default: m.LandingPage })),
 )
@@ -20,19 +28,19 @@ const PartnerRegisterPage = lazy(() =>
   import('@/features/partnerRegister').then((m) => ({ default: m.PartnerRegisterPage })),
 )
 const AdminDashboardPage = lazy(() =>
-  import('@/features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
+  import('@/features/admin/dashboard').then((m) => ({ default: m.AdminDashboardPage })),
 )
 const AdminServicesPage = lazy(() =>
-  import('@/features/admin/AdminServicesPage').then((m) => ({ default: m.AdminServicesPage })),
+  import('@/features/admin/services').then((m) => ({ default: m.AdminServicesPage })),
 )
 const AdminSettingsPage = lazy(() =>
-  import('@/features/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })),
+  import('@/features/admin/settings').then((m) => ({ default: m.AdminSettingsPage })),
 )
 
-function AdminRouteFallback() {
+function RouteFallback() {
   return (
     <div className="flex min-h-svh items-center justify-center p-6 text-center">
-      <p className="text-muted-foreground text-sm">Memuat halaman admin...</p>
+      <p className="text-muted-foreground text-sm">Memuat halaman...</p>
     </div>
   )
 }
@@ -131,7 +139,7 @@ function AdminSettingsRoute() {
 
 export function AppRoutes() {
   return (
-    <Suspense fallback={<AdminRouteFallback />}>
+    <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/landing" element={<LandingPage />} />

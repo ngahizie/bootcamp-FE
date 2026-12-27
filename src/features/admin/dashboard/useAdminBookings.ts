@@ -61,10 +61,15 @@ export function applyOptimisticStatusUpdate(
   }
 }
 
-export function useAdminBookingsQuery(date: string, status: AdminBookingStatusFilter = 'all') {
+export function useAdminBookingsQuery(
+  date: string,
+  status: AdminBookingStatusFilter = 'all',
+  enabled = true,
+) {
   return useQuery<AdminBookingsResponse>({
     queryKey: queryKeys.adminBookings(date, status),
     queryFn: () => getAdminBookings({ date, status }),
+    enabled,
     refetchInterval: ADMIN_BOOKINGS_POLL_INTERVAL_MS,
     refetchOnWindowFocus: true,
     staleTime: 10_000,

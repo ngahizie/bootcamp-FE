@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { vi } from 'vitest'
 import * as api from '@/api'
@@ -195,5 +196,80 @@ describe('CustomerAuth', () => {
     await waitFor(() => {
       expect(screen.getByText(/sesi oauth google tidak valid/i)).toBeInTheDocument()
     })
+  })
+
+  it('memverifikasi state Google OAuth dengan sukses di dalam React StrictMode', async () => {
+    window.sessionStorage.setItem('siram_google_oauth_state_v1', 'valid-strict-state')
+    vi.spyOn(api, 'loginCustomerWithGoogle').mockResolvedValue({
+      customer: {
+        id: 'cust-google-strict',
+        nama: 'Rina Strict',
+        email: 'rina@example.com',
+        telepon: '6281234567890',
+        provider: 'google',
+        needs_profile_completion: false,
+      },
+    })
+
+    render(
+      <StrictMode>
+        <MemoryRouter
+          initialEntries={['/auth/google/callback?code=valid-code&state=valid-strict-state']}
+        >
+          <CustomerAuthProvider>
+            <Routes>
+              <Route path="/" element={<div data-testid="home-screen">Beranda</div>} />
+              <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+            </Routes>
+            <LocationSpy />
+          </CustomerAuthProvider>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location-display')).toHaveTextContent('/')
+    })
+    expect(api.loginCustomerWithGoogle).toHaveBeenCalledWith({
+      code: 'valid-code',
+      redirect_uri: expect.any(String),
+    })
+  })
+
+  it('menampilkan error rate-limit (429) saat fallback login pemilik tanpa menghapus sesi pelanggan', async () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-existing',
+        nama: 'Pelanggan Aktif',
+        email: 'aktif@example.com',
+        telepon: '6281234567890',
+        provider: 'local',
+      }),
+    )
+    vi.spyOn(api, 'loginCustomer').mockRejectedValue(
+      new api.ApiError({
+        status: 401,
+        code: 'UNAUTHORIZED',
+        message: 'Email atau password salah.',
+      }),
+    )
+    vi.spyOn(api, 'loginAdmin').mockRejectedValue(
+      new api.ApiError({
+        status: 429,
+        code: 'RATE_LIMITED',
+        message: 'Terlalu banyak percobaan login. Coba lagi nanti.',
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderCustomerAuthRoute('/login')
+
+    await user.type(screen.getByLabelText(/email atau nomor telepon/i), 'owner@pangkasrapi.test')
+    await user.type(screen.getByLabelText(/^password$/i), 'rahasia123')
+    await user.click(screen.getByRole('button', { name: /^masuk$/i }))
+
+    expect(await screen.findByText(/terlalu banyak percobaan login/i)).toBeInTheDocument()
+    expect(window.localStorage.getItem('siram_customer_session_v1')).not.toBeNull()
   })
 })

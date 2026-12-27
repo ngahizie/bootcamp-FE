@@ -1,4 +1,5 @@
 import { ClockIcon, SparklesIcon, UsersIcon, UtensilsIcon } from 'lucide-react'
+import { Link } from 'react-router'
 import type { Service } from '@/api/types'
 import { PriceTag } from '@/components/shared'
 import { Badge } from '@/components/ui/badge'
@@ -54,7 +55,9 @@ export function ServiceListCard({
                         : 'border-emerald-200 bg-emerald-50 text-emerald-700',
                     )}
                   >
-                    {isTablesFull ? 'Penuh' : `Tersisa ${availableTables} dari ${totalTables} meja`}
+                    {isTablesFull
+                      ? 'Penuh hari ini'
+                      : `Tersisa ${availableTables} dari ${totalTables} meja`}
                   </Badge>
                   {service.max_guests ? (
                     <span className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium">
@@ -72,22 +75,12 @@ export function ServiceListCard({
             </div>
           </div>
         </div>
-        {isTablesFull ? (
-          <Button
-            type="button"
-            disabled
-            className="min-h-11 w-full shrink-0 rounded-full px-6 font-semibold sm:w-auto"
-          >
-            Meja Penuh
-          </Button>
-        ) : (
-          <Button
-            asChild
-            className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 w-full shrink-0 rounded-full px-6 font-semibold shadow-xs sm:w-auto"
-          >
-            <a href={bookingHref}>Booking</a>
-          </Button>
-        )}
+        <Button
+          asChild
+          className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 w-full shrink-0 rounded-full px-6 font-semibold shadow-xs sm:w-auto"
+        >
+          <Link to={bookingHref}>Booking</Link>
+        </Button>
       </CardContent>
     </Card>
   )

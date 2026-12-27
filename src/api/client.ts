@@ -5,9 +5,14 @@ export const DEFAULT_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v
 
 type UnauthorizedHandler = () => void
 let unauthorizedHandler: UnauthorizedHandler | null = null
+let customerUnauthorizedHandler: UnauthorizedHandler | null = null
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
   unauthorizedHandler = handler
+}
+
+export function setCustomerUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  customerUnauthorizedHandler = handler
 }
 
 export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
@@ -105,6 +110,20 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   const retryAfter = parseRetryAfter(response.headers)
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  if (response.status === 401) {
+    if (normalizedPath.startsWith('/admin')) {
+      unauthorizedHandler?.()
+    } else if (
+      normalizedPath.startsWith('/public/customers') &&
+      normalizedPath !== '/public/customers/login' &&
+      normalizedPath !== '/public/customers/register' &&
+      normalizedPath !== '/public/customers/google'
+    ) {
+      customerUnauthorizedHandler?.()
+    }
+  }
+
   const payload = await parseJsonSafe(response)
 
   if (!isApiEnvelope(payload)) {
@@ -117,11 +136,6 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   if (!response.ok || payload.success === false) {
-    const normalizedPath = path.startsWith('/') ? path : `/${path}`
-    if (response.status === 401 && normalizedPath.startsWith('/admin')) {
-      unauthorizedHandler?.()
-    }
-
     if (payload.success === false && payload.error) {
       const code = payload.error.code || 'UNKNOWN_ERROR'
       const fallbackMessage = ERROR_MESSAGES[code as ErrorCode] ?? ERROR_MESSAGES.UNKNOWN_ERROR

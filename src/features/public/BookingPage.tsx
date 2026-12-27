@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getFriendlyErrorMessage, isApiError, queryKeys } from '@/api'
 import type { Service, Slot } from '@/api/types'
@@ -30,7 +31,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatDurasi, formatTanggal } from '@/lib/format'
 import { isTableCapacityBusiness } from '@/lib/bookingMode'
 import { normalizeWa } from '@/lib/phone'
-import { getTodayWIB } from '@/lib/time'
+import { addDaysToYmd, getTodayWIB } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { bookingFormSchema, type BookingFormValues } from './bookingSchema'
 import { useBusinessQuery } from './useBusinessQuery'
@@ -97,17 +98,12 @@ function parseYmdToLocalDate(ymd: string): Date {
   return new Date(year, month - 1, day)
 }
 
-function addDaysYmd(ymd: string, days: number): string {
-  const date = parseYmdToLocalDate(ymd)
-  date.setDate(date.getDate() + days)
-  return formatDateLocalYmd(date)
-}
-
 export function BookingPage({
   slug: slugProp,
   initialServiceId: initialServiceIdProp,
   onBooked,
 }: BookingPageProps) {
+  const navigate = useNavigate()
   const slug = (slugProp ?? extractSlugFromPathname()).trim()
   const prefillServiceId = (initialServiceIdProp ?? extractServiceFromSearch()).trim()
 
@@ -117,7 +113,7 @@ export function BookingPage({
   const services = useMemo(() => businessQuery.data?.services ?? [], [businessQuery.data?.services])
 
   const todayYmd = useMemo(() => getTodayWIB(), [])
-  const maxDateYmd = useMemo(() => addDaysYmd(todayYmd, MAX_ADVANCE_DAYS), [todayYmd])
+  const maxDateYmd = useMemo(() => addDaysToYmd(todayYmd, MAX_ADVANCE_DAYS), [todayYmd])
   const minCalendarDate = useMemo(() => parseYmdToLocalDate(todayYmd), [todayYmd])
   const maxCalendarDate = useMemo(() => parseYmdToLocalDate(maxDateYmd), [maxDateYmd])
 
@@ -222,6 +218,19 @@ export function BookingPage({
   const isDateDisabled = (date: Date): boolean => {
     const ymd = formatDateLocalYmd(date)
     if (ymd < todayYmd || ymd > maxDateYmd) return true
+    if (
+      ymd === todayYmd &&
+      (business.status_toko === 'closed' || business.status_toko === 'closing_after_queue')
+    ) {
+      return true
+    }
+    if (
+      business.status_toko === 'closed' &&
+      business.tutup_sampai_tanggal &&
+      ymd < business.tutup_sampai_tanggal
+    ) {
+      return true
+    }
     if (holidaySet.has(ymd)) return true
     if (weeklyHolidaySet.has(date.getDay())) return true
     return false
@@ -263,9 +272,7 @@ export function BookingPage({
       setStep((activeStep - 1) as BookingStep)
       return
     }
-    if (typeof window !== 'undefined') {
-      window.location.assign(`/${encodeURIComponent(business.slug)}`)
-    }
+    void navigate(`/${encodeURIComponent(business.slug)}`)
   }
 
   const handleFormNext = form.handleSubmit(() => {
@@ -311,8 +318,8 @@ export function BookingPage({
 
       if (onBooked) {
         onBooked(result.kode_booking)
-      } else if (typeof window !== 'undefined') {
-        window.location.assign(`/ticket/${encodeURIComponent(result.kode_booking)}`)
+      } else {
+        void navigate(`/ticket/${encodeURIComponent(result.kode_booking)}`)
       }
     } catch (error) {
       if (isApiError(error)) {
@@ -437,10 +444,9 @@ export function BookingPage({
                     <button
                       key={service.id}
                       type="button"
-                      disabled={isTablesFull}
                       onClick={() => handleSelectService(service)}
                       className={cn(
-                        'focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60',
+                        'focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2',
                         isSelected
                           ? 'border-brand-accent bg-brand-accent/5'
                           : 'border-border bg-card hover:border-foreground/30',
@@ -464,7 +470,7 @@ export function BookingPage({
                               >
                                 <UtensilsIcon className="size-3.5 shrink-0" aria-hidden="true" />
                                 {isTablesFull
-                                  ? 'Penuh'
+                                  ? 'Penuh hari ini'
                                   : `Tersisa ${availableTables} dari ${totalTables} meja`}
                               </span>
                               {service.max_guests ? (

@@ -17,18 +17,13 @@ export function GoogleCallbackPage() {
   const oauthError = searchParams.get('error')
   const code = searchParams.get('code')
   const incomingState = searchParams.get('state')
-  const [stateInvalid] = useState(() =>
-    !oauthError && code && incomingState ? !verifyGoogleOAuthState(incomingState) : false,
-  )
   const syncError = oauthError
     ? 'Login Google dibatalkan atau gagal diotorisasi.'
     : !code
       ? 'Kode otorisasi Google tidak ditemukan.'
       : !incomingState
         ? 'Parameter keamanan state OAuth Google tidak ditemukan.'
-        : stateInvalid
-          ? 'Sesi OAuth Google tidak valid atau sudah kedaluwarsa.'
-          : null
+        : null
 
   const [asyncErrorMsg, setAsyncErrorMsg] = useState<string | null>(null)
   const errorMsg = syncError ?? asyncErrorMsg
@@ -39,6 +34,9 @@ export function GoogleCallbackPage() {
     triggeredRef.current = true
 
     const runOAuthLogin = async () => {
+      if (!verifyGoogleOAuthState(incomingState)) {
+        throw new Error('Sesi OAuth Google tidak valid atau sudah kedaluwarsa.')
+      }
       if (adminAuth?.isAuthenticated) {
         await adminAuth.logout()
       }
@@ -52,9 +50,13 @@ export function GoogleCallbackPage() {
     }
 
     void runOAuthLogin().catch((error) => {
-      setAsyncErrorMsg(getFriendlyErrorMessage(error))
+      setAsyncErrorMsg(
+        error instanceof Error && error.message.includes('OAuth Google')
+          ? error.message
+          : getFriendlyErrorMessage(error),
+      )
     })
-  }, [adminAuth, code, loginWithGoogle, navigate, syncError])
+  }, [adminAuth, code, incomingState, loginWithGoogle, navigate, syncError])
 
   return (
     <div className="bg-background text-foreground flex min-h-svh items-center justify-center px-4">

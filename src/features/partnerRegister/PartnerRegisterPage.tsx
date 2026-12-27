@@ -8,7 +8,7 @@ import {
   EyeOffIcon,
   Loader2Icon,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useContext, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import {
@@ -19,11 +19,13 @@ import {
   type AuthMeResponse,
   type PartnerCategory,
 } from '@/api'
-import { BrandLogo } from '@/components/shared'
+import { BrandLogo, SessionSwitchDialog } from '@/components/shared'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { AuthContext } from '@/features/auth'
+import { useOptionalCustomerAuth } from '@/features/customerAuth'
 import { formatDurasi, formatRupiah } from '@/lib/format'
 import { normalizeWa } from '@/lib/phone'
 import { cn } from '@/lib/utils'
@@ -83,6 +85,8 @@ const LAYER_META: ReadonlyArray<{ layer: number; heading: string; prompt: string
 export function PartnerRegisterPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const adminAuth = useContext(AuthContext)
+  const customerAuth = useOptionalCustomerAuth()
 
   const [layer, setLayer] = useState(1)
   const [state, setState] = useState<PartnerQuizState>(INITIAL_PARTNER_QUIZ_STATE)
@@ -91,6 +95,25 @@ export function PartnerRegisterPage() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSwitchingSession, setIsSwitchingSession] = useState(false)
+
+  const activeCustomer = customerAuth?.customer ?? null
+  const activeAdminUser = adminAuth?.isAuthenticated ? adminAuth.user : null
+
+  const handleConfirmSwitchSession = async () => {
+    setIsSwitchingSession(true)
+    try {
+      if (activeCustomer && customerAuth) {
+        await customerAuth.logout()
+      }
+      if (activeAdminUser && adminAuth) {
+        await adminAuth.logout()
+      }
+      toast.info('Sesi sebelumnya telah keluar. Silakan lanjutkan pendaftaran mitra.')
+    } finally {
+      setIsSwitchingSession(false)
+    }
+  }
 
   useEffect(() => {
     const previousTitle = document.title
@@ -215,6 +238,21 @@ export function PartnerRegisterPage() {
 
   return (
     <div className="siram-landing min-h-svh overflow-x-clip">
+      <SessionSwitchDialog
+        open={Boolean(activeCustomer || activeAdminUser)}
+        activeRole={activeAdminUser ? 'admin' : 'customer'}
+        activeLabel={
+          activeAdminUser ? activeAdminUser.nama_usaha : (activeCustomer?.nama ?? 'Akun Pelanggan')
+        }
+        targetRoleLabel="Pendaftaran Mitra / Pemilik Usaha"
+        isPending={isSwitchingSession}
+        onConfirmLogout={() => {
+          void handleConfirmSwitchSession()
+        }}
+        onStay={() => {
+          void navigate(activeAdminUser ? '/admin' : '/', { replace: true })
+        }}
+      />
       <header className="sticky top-0 z-20 border-b border-[var(--lp-border)] bg-[#FBFDFB]/95 backdrop-blur-md">
         <div className="mx-auto flex min-h-16 w-full max-w-5xl items-center justify-between gap-4 px-5 sm:px-8">
           <Link

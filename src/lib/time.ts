@@ -137,3 +137,18 @@ export function getWeekdayFromDateString(date: string): number {
   const [year, month, day] = date.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
 }
+
+/**
+ * Menggeser tanggal `YYYY-MM-DD` sebanyak `offsetDays` hari menggunakan UTC.
+ */
+export function addDaysToYmd(date: string, offsetDays: number): string {
+  if (!isValidDateString(date)) {
+    return getTodayWIB()
+  }
+  const [year, month, day] = date.split('-').map(Number)
+  const next = new Date(Date.UTC(year, month - 1, day + offsetDays))
+  const y = String(next.getUTCFullYear()).padStart(4, '0')
+  const m = String(next.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(next.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}

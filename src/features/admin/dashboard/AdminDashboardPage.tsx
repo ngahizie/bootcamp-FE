@@ -34,7 +34,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { isTableCapacityBusiness } from '@/lib/bookingMode'
 import { formatTanggal } from '@/lib/format'
 import { evaluateStoreAvailability } from '@/lib/storeOperational'
-import { getTodayWIB, isValidDateString } from '@/lib/time'
+import { addDaysToYmd, getTodayWIB, isValidDateString } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { BookingQueueCard } from './BookingQueueCard'
 import { BookingSummaryCards } from './BookingSummaryCards'
@@ -76,18 +76,6 @@ const STATUS_TABS: ReadonlyArray<{
   { value: 'batal', label: 'Batal', summaryKey: 'batal' },
 ]
 
-function shiftDateString(dateStr: string, offsetDays: number): string {
-  if (!isValidDateString(dateStr)) {
-    return getTodayWIB()
-  }
-  const [year, month, day] = dateStr.split('-').map(Number)
-  const next = new Date(Date.UTC(year, month - 1, day + offsetDays))
-  const y = String(next.getUTCFullYear()).padStart(4, '0')
-  const m = String(next.getUTCMonth() + 1).padStart(2, '0')
-  const d = String(next.getUTCDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
 const EMPTY_SUMMARY: DailySummary = {
   total: 0,
   menunggu: 0,
@@ -122,8 +110,12 @@ export function AdminDashboardPage({
   const isTableCapacity = isTableCapacityBusiness(businessQuery.data)
 
   const bookingsQuery = useAdminBookingsQuery(selectedDate, statusFilter)
-  const allDateBookingsQuery = useAdminBookingsQuery(selectedDate, 'all')
-  const todayBookingsQuery = useAdminBookingsQuery(todayWib, 'all')
+  const allDateBookingsQuery = useAdminBookingsQuery(
+    selectedDate,
+    'all',
+    isTableCapacity && statusFilter !== 'all',
+  )
+  const todayBookingsQuery = useAdminBookingsQuery(todayWib, 'all', selectedDate !== todayWib)
   const adminServicesQuery = useQuery({
     queryKey: queryKeys.adminServices,
     queryFn: getAdminServices,
@@ -137,8 +129,9 @@ export function AdminDashboardPage({
     onSuccess: (res, action) => {
       queryClient.setQueryData(queryKeys.adminBusiness, res.business)
       void queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
-      void queryClient.invalidateQueries({ queryKey: ['public', 'business'] })
-      void queryClient.invalidateQueries({ queryKey: ['public', 'slots'] })
+      void queryClient.invalidateQueries({ queryKey: ['public', 'businesses'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.business(res.business.slug) })
+      void queryClient.invalidateQueries({ queryKey: ['slots', res.business.slug] })
       setStoreDialogMode(null)
 
       if (action === 'close_finish_queue') {
@@ -164,7 +157,8 @@ export function AdminDashboardPage({
 
   const summary = bookingsQuery.data?.summary ?? EMPTY_SUMMARY
   const bookings = bookingsQuery.data?.bookings ?? []
-  const allDateBookings = allDateBookingsQuery.data?.bookings ?? []
+  const allDateBookings =
+    statusFilter === 'all' ? bookings : (allDateBookingsQuery.data?.bookings ?? [])
   const isToday = selectedDate === todayWib
   const todaySummary = isToday ? summary : (todayBookingsQuery.data?.summary ?? EMPTY_SUMMARY)
   const activeTodayCount = todaySummary.menunggu + todaySummary.sedang_dilayani
@@ -376,7 +370,7 @@ export function AdminDashboardPage({
             variant="outline"
             size="icon"
             aria-label="Hari sebelumnya"
-            onClick={() => setSelectedDate((prev) => shiftDateString(prev, -1))}
+            onClick={() => setSelectedDate((prev) => addDaysToYmd(prev, -1))}
             className="min-h-11 min-w-11 shrink-0"
           >
             <ChevronLeftIcon className="size-4" aria-hidden="true" />
@@ -401,7 +395,7 @@ export function AdminDashboardPage({
             variant="outline"
             size="icon"
             aria-label="Hari berikutnya"
-            onClick={() => setSelectedDate((prev) => shiftDateString(prev, 1))}
+            onClick={() => setSelectedDate((prev) => addDaysToYmd(prev, 1))}
             className="min-h-11 min-w-11 shrink-0"
           >
             <ChevronRightIcon className="size-4" aria-hidden="true" />

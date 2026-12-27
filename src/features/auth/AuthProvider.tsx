@@ -67,7 +67,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = useCallback(async (): Promise<void> => {
     try {
-      await logoutAdmin()
+      await logoutAdmin().catch(() => undefined)
     } finally {
       clearSession()
     }

@@ -16,6 +16,7 @@ import {
   logoutCustomer,
   queryKeys,
   registerCustomer,
+  setCustomerUnauthorizedHandler,
   updateCustomerProfile,
   type CustomerLoginRequest,
   type CustomerProfile,
@@ -85,6 +86,18 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const [customer, setCustomer] = useState<CustomerProfile | null>(() => readCustomerSession())
   const [isLoading, setIsLoading] = useState(false)
   const sessionVersionRef = useRef(0)
+
+  useEffect(() => {
+    setCustomerUnauthorizedHandler(() => {
+      sessionVersionRef.current += 1
+      setCustomer(null)
+      saveCustomerSession(null)
+      queryClient?.removeQueries({ queryKey: queryKeys.customerBookings })
+    })
+    return () => {
+      setCustomerUnauthorizedHandler(null)
+    }
+  }, [queryClient])
 
   useEffect(() => {
     if (import.meta.env.MODE === 'test') {

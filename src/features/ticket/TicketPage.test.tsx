@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDb, resetDb, saveDb } from '@/mocks/db'
 import { setMockDelayEnabled } from '@/mocks/handlers'
@@ -21,7 +22,9 @@ function renderTicketPage(kode: string) {
     queryClient,
     ...render(
       <QueryClientProvider client={queryClient}>
-        <TicketPage kode={kode} />
+        <MemoryRouter>
+          <TicketPage kode={kode} />
+        </MemoryRouter>
       </QueryClientProvider>,
     ),
   }
