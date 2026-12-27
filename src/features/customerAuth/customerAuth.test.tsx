@@ -42,6 +42,12 @@ describe('CustomerAuth', () => {
     window.localStorage.clear()
     window.sessionStorage.clear()
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('memvalidasi form login, toggle password, dan mengarahkan ke Google callback', async () => {
