@@ -1136,6 +1136,208 @@ export const handlers = [
     return ok(business)
   }),
 
+  // --- Customer Auth (SIRAM Pelanggan) ---
+  http.post('/api/v1/public/customers/register', async ({ request }) => {
+    await maybeDelay()
+    const body = (await request.json().catch(() => null)) as {
+      nama?: string
+      email?: string
+      telepon?: string
+      password?: string
+    } | null
+
+    const nama = body?.nama?.trim() ?? ''
+    const email = body?.email?.trim().toLowerCase() ?? ''
+    const telepon = body?.telepon?.trim() ?? ''
+    const password = body?.password ?? ''
+
+    if (!nama || !email || !telepon || password.length < 6) {
+      return fail(
+        400,
+        'VALIDATION_ERROR',
+        'Nama, email, nomor telepon, dan password minimal 6 karakter wajib diisi',
+      )
+    }
+
+    const accounts = readMockCustomers()
+    if (accounts.some((acc) => acc.email.toLowerCase() === email || acc.telepon === telepon)) {
+      return fail(409, 'VALIDATION_ERROR', 'Email atau nomor telepon sudah terdaftar')
+    }
+
+    const newCustomer = {
+      id: generateId(),
+      nama,
+      email,
+      telepon,
+      password,
+      provider: 'local' as const,
+    }
+    accounts.push(newCustomer)
+    saveMockCustomers(accounts)
+
+    const profile = {
+      id: newCustomer.id,
+      nama: newCustomer.nama,
+      email: newCustomer.email,
+      telepon: newCustomer.telepon,
+      provider: newCustomer.provider,
+    }
+    saveMockCustomerSession(profile)
+    return ok({ customer: profile }, 201)
+  }),
+
+  http.post('/api/v1/public/customers/login', async ({ request }) => {
+    await maybeDelay()
+    const body = (await request.json().catch(() => null)) as {
+      identifier?: string
+      password?: string
+    } | null
+
+    const identifier = body?.identifier?.trim().toLowerCase() ?? ''
+    const password = body?.password ?? ''
+
+    if (!identifier || !password) {
+      return fail(400, 'VALIDATION_ERROR', 'Email/nomor telepon dan password wajib diisi')
+    }
+
+    const accounts = readMockCustomers()
+    const found = accounts.find(
+      (acc) =>
+        (acc.email.toLowerCase() === identifier || acc.telepon === identifier) &&
+        acc.password === password,
+    )
+
+    if (!found) {
+      return fail(401, 'UNAUTHORIZED', 'Email/nomor telepon atau password salah')
+    }
+
+    const profile = {
+      id: found.id,
+      nama: found.nama,
+      email: found.email,
+      telepon: found.telepon,
+      provider: found.provider,
+    }
+    saveMockCustomerSession(profile)
+    return ok({ customer: profile })
+  }),
+
+  http.post('/api/v1/public/customers/google', async ({ request }) => {
+    await maybeDelay()
+    const body = (await request.json().catch(() => null)) as { code?: string } | null
+    if (!body?.code?.trim()) {
+      return fail(400, 'VALIDATION_ERROR', 'Kode otorisasi Google tidak valid')
+    }
+
+    const accounts = readMockCustomers()
+    const existing = accounts.find((acc) => acc.email.toLowerCase() === 'andi.pratama@gmail.com')
+
+    if (existing && !existing.needs_profile_completion && existing.telepon.trim()) {
+      const profile = {
+        id: existing.id,
+        nama: existing.nama,
+        email: existing.email,
+        telepon: existing.telepon,
+        kota: existing.kota,
+        provider: 'google' as const,
+        is_new_user: false,
+        needs_profile_completion: false,
+      }
+      saveMockCustomerSession(profile)
+      return ok({ customer: profile })
+    }
+
+    const newGoogleAccount: MockCustomerAccount = existing ?? {
+      id: 'cust-google-1',
+      nama: 'Andi Pratama',
+      email: 'andi.pratama@gmail.com',
+      telepon: '',
+      password: '',
+      provider: 'google',
+      needs_profile_completion: true,
+    }
+    if (!existing) {
+      accounts.push(newGoogleAccount)
+      saveMockCustomers(accounts)
+    }
+
+    const profile = {
+      id: newGoogleAccount.id,
+      nama: newGoogleAccount.nama,
+      email: newGoogleAccount.email,
+      telepon: newGoogleAccount.telepon,
+      kota: newGoogleAccount.kota,
+      provider: 'google' as const,
+      is_new_user: true,
+      needs_profile_completion: true,
+    }
+    saveMockCustomerSession(profile)
+    return ok({ customer: profile })
+  }),
+
+  http.get('/api/v1/public/customers/me', async () => {
+    await maybeDelay()
+    const session = readMockCustomerSession()
+    if (!session) {
+      return fail(401, 'UNAUTHORIZED', 'Belum login sebagai pelanggan')
+    }
+    return ok({ customer: session })
+  }),
+
+  http.patch('/api/v1/public/customers/me', async ({ request }) => {
+    await maybeDelay()
+    const session = readMockCustomerSession()
+    if (!session) {
+      return fail(401, 'UNAUTHORIZED', 'Belum login sebagai pelanggan')
+    }
+
+    const body = (await request.json().catch(() => null)) as {
+      nama?: string
+      email?: string
+      telepon?: string
+      kota?: string
+    } | null
+    const nama = body?.nama?.trim() ?? ''
+    const email = body?.email?.trim().toLowerCase() ?? ''
+    const telepon = body?.telepon?.trim() ?? ''
+    const kota = body?.kota?.trim() || undefined
+
+    if (!nama || !email || !telepon) {
+      return fail(400, 'VALIDATION_ERROR', 'Nama, email, dan nomor telepon wajib diisi')
+    }
+
+    const updated = {
+      ...session,
+      nama,
+      email,
+      telepon,
+      kota,
+      is_new_user: false,
+      needs_profile_completion: false,
+    }
+    const accounts = readMockCustomers()
+    const idx = accounts.findIndex((acc) => acc.id === session.id || acc.email === session.email)
+    if (idx >= 0) {
+      accounts[idx] = {
+        ...accounts[idx],
+        nama,
+        email,
+        telepon,
+        kota,
+        needs_profile_completion: false,
+      }
+      saveMockCustomers(accounts)
+    }
+    saveMockCustomerSession(updated)
+    return ok({ customer: updated })
+  }),
+
+  http.post('/api/v1/public/customers/logout', async () => {
+    await maybeDelay()
+    saveMockCustomerSession(null)
+    return ok({ message: 'Berhasil keluar' })
+  }),
+
   // GET /api/v1/public/customers/bookings — Riwayat aktivitas antrean pelanggan (FE-34 / BE-28)
   http.get('*/api/v1/public/customers/bookings', async () => {
     await maybeDelay()
@@ -1167,3 +1369,72 @@ export const handlers = [
     return ok(items)
   }),
 ]
+
+interface MockCustomerAccount {
+  id: string
+  nama: string
+  email: string
+  telepon: string
+  kota?: string
+  password: string
+  provider: 'local' | 'google'
+  needs_profile_completion?: boolean
+}
+
+const MOCK_CUSTOMER_ACCOUNTS_KEY = 'siram_mock_customers_v1'
+const MOCK_CUSTOMER_SESSION_KEY = 'siram_customer_session_v1'
+
+const DEFAULT_MOCK_CUSTOMERS: MockCustomerAccount[] = [
+  {
+    id: 'cust-demo-1',
+    nama: 'Budi Santoso',
+    email: 'budi@example.com',
+    telepon: '081234567890',
+    password: 'password123',
+    provider: 'local',
+  },
+]
+
+function readMockCustomers(): MockCustomerAccount[] {
+  if (typeof window === 'undefined') return [...DEFAULT_MOCK_CUSTOMERS]
+  try {
+    const raw = window.localStorage.getItem(MOCK_CUSTOMER_ACCOUNTS_KEY)
+    if (!raw) return [...DEFAULT_MOCK_CUSTOMERS]
+    const parsed = JSON.parse(raw) as MockCustomerAccount[]
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [...DEFAULT_MOCK_CUSTOMERS]
+  } catch {
+    return [...DEFAULT_MOCK_CUSTOMERS]
+  }
+}
+
+function saveMockCustomers(accounts: MockCustomerAccount[]) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(MOCK_CUSTOMER_ACCOUNTS_KEY, JSON.stringify(accounts))
+  } catch {
+    // Abaikan jika storage tidak tersedia
+  }
+}
+
+function readMockCustomerSession() {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(MOCK_CUSTOMER_SESSION_KEY)
+    return raw ? (JSON.parse(raw) as Omit<MockCustomerAccount, 'password'>) : null
+  } catch {
+    return null
+  }
+}
+
+function saveMockCustomerSession(profile: Omit<MockCustomerAccount, 'password'> | null) {
+  if (typeof window === 'undefined') return
+  try {
+    if (profile) {
+      window.localStorage.setItem(MOCK_CUSTOMER_SESSION_KEY, JSON.stringify(profile))
+    } else {
+      window.localStorage.removeItem(MOCK_CUSTOMER_SESSION_KEY)
+    }
+  } catch {
+    // Abaikan jika storage tidak tersedia
+  }
+}

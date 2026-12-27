@@ -23,7 +23,7 @@ import { server } from './server'
 function getNextOpenDate(
   routineHolidays: number[],
   specialHolidays: string[] = [],
-  startOffset = 2,
+  startOffset = 3,
 ): string {
   const today = getNowWib().date
   for (let offset = startOffset; offset < startOffset + 21; offset++) {
