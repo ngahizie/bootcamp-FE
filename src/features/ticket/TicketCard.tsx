@@ -5,11 +5,11 @@ import {
   ClockIcon,
   CopyIcon,
   ExternalLinkIcon,
+  LayoutGridIcon,
   LinkIcon,
   MapPinIcon,
   PhoneIcon,
   PrinterIcon,
-  ScissorsIcon,
   StickyNoteIcon,
   UserIcon,
   UsersIcon,
@@ -163,7 +163,7 @@ export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
         <dl className="divide-border/70 divide-y text-sm">
           <div className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
             <dt className="text-muted-foreground flex items-center gap-2">
-              <ScissorsIcon className="size-4 shrink-0" aria-hidden="true" />
+              <LayoutGridIcon className="size-4 shrink-0" aria-hidden="true" />
               <span>Layanan</span>
             </dt>
             <dd className="text-foreground text-right font-medium">

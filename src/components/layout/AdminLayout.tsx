@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { ClipboardListIcon, LogOutIcon, ScissorsIcon, SettingsIcon } from 'lucide-react'
+import { ClipboardListIcon, LayoutGridIcon, LogOutIcon, SettingsIcon } from 'lucide-react'
 import { BrandLogo } from '@/components/shared'
 
 import { cn } from '@/lib/utils'
@@ -24,7 +24,7 @@ const NAV_ITEMS: ReadonlyArray<{
   icon: typeof ClipboardListIcon
 }> = [
   { id: 'antrean', label: 'Antrean', icon: ClipboardListIcon },
-  { id: 'layanan', label: 'Layanan', icon: ScissorsIcon },
+  { id: 'layanan', label: 'Layanan', icon: LayoutGridIcon },
   { id: 'pengaturan', label: 'Pengaturan', icon: SettingsIcon },
 ]
 
