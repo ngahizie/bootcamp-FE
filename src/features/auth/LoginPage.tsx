@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { getFriendlyErrorMessage, isApiError } from '@/api'
 import { BrandLogo } from '@/components/shared'
@@ -127,6 +127,16 @@ export function LoginPage() {
             {isSubmitting ? 'Memproses...' : 'Masuk'}
           </Button>
         </form>
+
+        <p className="text-muted-foreground mt-6 text-center text-sm">
+          Belum terdaftar sebagai mitra?{' '}
+          <Link
+            to="/mitra/daftar"
+            className="text-brand-accent font-semibold underline-offset-4 hover:underline"
+          >
+            Daftar usaha sekarang
+          </Link>
+        </p>
       </div>
     </main>
   )

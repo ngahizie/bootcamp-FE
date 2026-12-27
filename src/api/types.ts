@@ -249,6 +249,41 @@ export interface LogoutResponse {
   message: string
 }
 
+export type PartnerCategory = 'fashion-style' | 'health' | 'restaurant-cafe'
+
+export interface PartnerFirstServiceInput {
+  nama_layanan: string
+  harga: number
+  durasi_menit: number
+  total_tables?: number
+  max_guests?: number
+}
+
+export interface PartnerRegisterRequest {
+  email: string
+  password: string
+  nama_usaha: string
+  slug: string
+  category: PartnerCategory
+  booking_mode: BookingMode
+  deskripsi: string
+  alamat: string
+  link_gmaps: string | null
+  no_wa: string
+  jam_buka: string
+  jam_tutup: string
+  jam_istirahat_mulai: string | null
+  jam_istirahat_selesai: string | null
+  hari_libur_rutin: number[]
+  first_service: PartnerFirstServiceInput
+}
+
+export interface PartnerRegisterResponse {
+  user: AuthUser
+  business: Business
+  expires_in: number
+}
+
 export interface DailySummary {
   total: number
   menunggu: number

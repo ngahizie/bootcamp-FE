@@ -1,5 +1,12 @@
 import { apiRequest } from './client'
-import type { AuthMeResponse, LoginRequest, LoginResponse, LogoutResponse } from './types'
+import type {
+  AuthMeResponse,
+  LoginRequest,
+  LoginResponse,
+  LogoutResponse,
+  PartnerRegisterRequest,
+  PartnerRegisterResponse,
+} from './types'
 
 export function loginAdmin(payload: LoginRequest): Promise<LoginResponse> {
   return apiRequest<LoginResponse>('/auth/login', {
@@ -15,5 +22,12 @@ export function getAuthMe(): Promise<AuthMeResponse> {
 export function logoutAdmin(): Promise<LogoutResponse> {
   return apiRequest<LogoutResponse>('/auth/logout', {
     method: 'POST',
+  })
+}
+
+export function registerPartner(payload: PartnerRegisterRequest): Promise<PartnerRegisterResponse> {
+  return apiRequest<PartnerRegisterResponse>('/auth/register', {
+    method: 'POST',
+    body: payload,
   })
 }
