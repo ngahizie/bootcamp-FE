@@ -13,6 +13,9 @@ import { TicketPage } from '@/features/ticket/TicketPage'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
+const LandingPage = lazy(() =>
+  import('@/pages/LandingPage').then((m) => ({ default: m.LandingPage })),
+)
 const AdminDashboardPage = lazy(() =>
   import('@/features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
 )
@@ -128,6 +131,8 @@ export function AppRoutes() {
     <Suspense fallback={<AdminRouteFallback />}>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/landing" element={<LandingPage />} />
+        <Route path="/tentang" element={<LandingPage />} />
         <Route path="/login" element={<CustomerLoginPage />} />
         <Route path="/register" element={<CustomerRegisterPage />} />
         <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />

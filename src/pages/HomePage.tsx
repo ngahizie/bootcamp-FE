@@ -415,6 +415,12 @@ export function HomePage() {
           </Link>
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/landing"
+              className="text-muted-foreground hover:text-foreground hidden min-h-9 items-center rounded-full px-3 text-xs font-medium transition-colors sm:inline-flex"
+            >
+              Tentang
+            </Link>
             {customerUser ? (
               <button
                 type="button"
