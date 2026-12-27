@@ -137,6 +137,7 @@ export function AppRoutes() {
         <Route path="/register" element={<CustomerRegisterPage />} />
         <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
         <Route path="/ticket/:kode" element={<TicketRoute />} />
+        <Route path="/tiket/:kode" element={<TicketRoute />} />
 
         <Route path="/admin/login" element={<LoginPage />} />
         <Route path="/admin" element={<RequireAuth />}>
