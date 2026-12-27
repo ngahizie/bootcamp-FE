@@ -42,6 +42,15 @@ export type AdminBookingStatusFilter = 'all' | BookingStatus
 
 export type HolidayReason = 'weekly' | 'special' | null
 
+export type StoreOperationalStatus = 'open' | 'closing_after_queue' | 'closed'
+
+export type StoreStatusAction =
+  | 'close_finish_queue'
+  | 'close_cancel_all'
+  | 'reopen_now'
+  | 'reopen_tomorrow'
+  | 'reopen_day_after_tomorrow'
+
 export interface Business {
   id: string
   slug: string
@@ -58,6 +67,11 @@ export interface Business {
   tanggal_libur_khusus: string[]
   enable_staff_selection: boolean
   timezone: string
+  foto_utama?: string | null
+  galeri_foto?: string[]
+  jam_slot_terblokir?: string[]
+  status_toko?: StoreOperationalStatus
+  tutup_sampai_tanggal?: string | null
 }
 
 export interface Service {
@@ -237,4 +251,19 @@ export interface UpdateBusinessRequest {
   hari_libur_rutin: number[]
   tanggal_libur_khusus: string[]
   enable_staff_selection: boolean
+  foto_utama?: string | null
+  galeri_foto?: string[]
+  jam_slot_terblokir?: string[]
+  status_toko?: StoreOperationalStatus
+  tutup_sampai_tanggal?: string | null
+}
+
+export interface UpdateStoreStatusRequest {
+  action: StoreStatusAction
+  date?: string
+}
+
+export interface UpdateStoreStatusResponse {
+  business: Business
+  cancelled_count: number
 }

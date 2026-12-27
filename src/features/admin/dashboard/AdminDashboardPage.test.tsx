@@ -199,4 +199,49 @@ describe('AdminDashboardPage (/admin)', () => {
     expect(updatedFiltered.summary.menunggu).toBe(0)
     expect(updatedFiltered.bookings).toHaveLength(0)
   })
+
+  it('menampilkan peringatan saat tutup toko dengan antrean aktif, serta opsi buka sekarang/besok/lusa', async () => {
+    const user = userEvent.setup()
+    renderDashboard()
+
+    expect(await screen.findByText('Budi Santoso')).toBeInTheDocument()
+
+    // Klik Tutup Toko -> peringatan muncul karena ada 4 pelanggan aktif (3 menunggu + 1 sedang_dilayani)
+    await user.click(await screen.findByRole('button', { name: /tutup toko/i }))
+    expect(screen.getByText(/masih ada 4 pelanggan aktif hari ini/i)).toBeInTheDocument()
+
+    // Pilih "Selesaikan hingga pelanggan terakhir"
+    await user.click(screen.getByRole('button', { name: /selesaikan hingga pelanggan terakhir/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('store-status-badge')).toHaveTextContent('Tutup Pesanan')
+    })
+
+    // Klik Buka Toko -> tampil pilihan Buka Sekarang, Buka Besok, Buka Lusa -> pilih Buka Besok
+    await user.click(screen.getByRole('button', { name: /buka toko/i }))
+    expect(screen.getByRole('button', { name: /buka sekarang/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /buka besok/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /buka lusa/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /buka besok/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('store-status-badge')).toHaveTextContent('Tutup • Buka Besok')
+    })
+
+    // Buka Sekarang -> kembali Buka, lalu uji Tutup sekarang & batalkan semua pelanggan
+    await user.click(screen.getByRole('button', { name: /buka toko/i }))
+    await user.click(screen.getByRole('button', { name: /buka sekarang/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('store-status-badge')).toHaveTextContent('Buka')
+    })
+
+    await user.click(screen.getByRole('button', { name: /tutup toko/i }))
+    await user.click(
+      screen.getByRole('button', { name: /tutup sekarang & batalkan semua pelanggan/i }),
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('store-status-badge')).toHaveTextContent('Tutup')
+      expect(screen.getByTestId('summary-menunggu')).toHaveTextContent('0')
+      expect(screen.getByTestId('summary-sedang_dilayani')).toHaveTextContent('0')
+    })
+  })
 })

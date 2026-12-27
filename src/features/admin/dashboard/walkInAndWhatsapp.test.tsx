@@ -161,7 +161,7 @@ describe('Walk-in sheet & tombol Kirim WA pada AdminDashboardPage', () => {
     const openDate = getNextOpenDate(
       profile.business.hari_libur_rutin,
       profile.business.tanggal_libur_khusus,
-      2,
+      3,
     )
 
     // Verifikasi slot 10:00 tersedia sebelum walk-in

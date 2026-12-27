@@ -44,15 +44,22 @@ export function AdminLayout({
 
   return (
     <div style={accentStyle} className="bg-background text-foreground flex min-h-svh flex-col">
-      <header className="border-border bg-card border-b">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+      <header className="border-border bg-card border-b shadow-2xs">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="bg-brand-accent text-brand-accent-foreground flex size-10 shrink-0 items-center justify-center rounded-xl shadow-xs">
+              <div className="bg-brand-accent text-brand-accent-foreground flex size-11 shrink-0 items-center justify-center rounded-2xl shadow-xs">
                 <StoreIcon className="size-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <p className="text-muted-foreground truncate text-xs font-medium">{businessName}</p>
+                <div className="flex items-center gap-1.5">
+                  <span className="bg-brand-accent/10 text-brand-accent rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase">
+                    SIRAM Pemilik
+                  </span>
+                  <p className="text-muted-foreground truncate text-xs font-medium">
+                    {businessName}
+                  </p>
+                </div>
                 <p className="text-foreground truncate text-base font-bold tracking-tight sm:text-lg">
                   {title ?? NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'Admin'}
                 </p>

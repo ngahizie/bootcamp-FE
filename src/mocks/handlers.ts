@@ -7,6 +7,8 @@ import type {
   Business,
   DailySummary,
   Service,
+  StoreOperationalStatus,
+  StoreStatusAction,
 } from '@/api/types'
 import {
   getAuthenticatedContext,
@@ -18,6 +20,7 @@ import {
   type MockService,
 } from './db'
 import {
+  addDays,
   BOOKING_BUFFER_MINUTES,
   formatIsoWib,
   generateBookingCode,
@@ -282,6 +285,22 @@ function validateAndComputeBookingSlot(
     }
   }
 
+  const blockedOverlaps = (business.jam_slot_terblokir ?? [])
+    .map((slotStr) => timeToMinutes(slotStr))
+    .filter((m): m is number => m !== null)
+    .some((slotMin) => rangesOverlap(startMin, endMin, slotMin, slotMin + 30))
+
+  if (blockedOverlaps) {
+    return {
+      ok: false,
+      response: fail(
+        400,
+        'OUTSIDE_OPERATIONAL_HOURS',
+        'Jam yang dipilih sedang ditutup oleh pemilik',
+      ),
+    }
+  }
+
   const businessDayBookings = db.bookings.filter(
     (item) =>
       item.business_id === business.id &&
@@ -363,6 +382,11 @@ const UPDATE_BUSINESS_KEYS = new Set([
   'hari_libur_rutin',
   'tanggal_libur_khusus',
   'enable_staff_selection',
+  'foto_utama',
+  'galeri_foto',
+  'jam_slot_terblokir',
+  'status_toko',
+  'tutup_sampai_tanggal',
 ])
 
 const VALID_STATUS_FILTER = new Set(['all', 'menunggu', 'sedang_dilayani', 'selesai', 'batal'])
@@ -1130,9 +1154,103 @@ export const handlers = [
     business.hari_libur_rutin = [...(hariLiburRutin as number[])].sort((a, b) => a - b)
     business.tanggal_libur_khusus = [...(tanggalLiburKhusus as string[])].sort()
     business.enable_staff_selection = false
+
+    if ('foto_utama' in parsed.data) {
+      const rawFoto = parsed.data.foto_utama
+      business.foto_utama =
+        typeof rawFoto === 'string' && rawFoto.trim().length > 0 ? rawFoto.trim() : null
+    }
+    if ('galeri_foto' in parsed.data && Array.isArray(parsed.data.galeri_foto)) {
+      business.galeri_foto = parsed.data.galeri_foto
+        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        .slice(0, 6)
+    }
+    if ('jam_slot_terblokir' in parsed.data && Array.isArray(parsed.data.jam_slot_terblokir)) {
+      business.jam_slot_terblokir = Array.from(
+        new Set(
+          parsed.data.jam_slot_terblokir.filter(
+            (slot): slot is string => typeof slot === 'string' && timeToMinutes(slot) !== null,
+          ),
+        ),
+      ).sort()
+    }
+    if ('status_toko' in parsed.data) {
+      const rawStatus = parsed.data.status_toko
+      if (rawStatus === 'open' || rawStatus === 'closing_after_queue' || rawStatus === 'closed') {
+        business.status_toko = rawStatus as StoreOperationalStatus
+      }
+    }
+    if ('tutup_sampai_tanggal' in parsed.data) {
+      const rawUntil = parsed.data.tutup_sampai_tanggal
+      business.tutup_sampai_tanggal =
+        typeof rawUntil === 'string' && isValidDateString(rawUntil) ? rawUntil : null
+    }
+
     saveDb(db)
 
     return ok(business)
+  }),
+
+  http.patch('*/api/v1/admin/business/status', async ({ request }) => {
+    await maybeDelay()
+    const auth = getAuthenticatedContext()
+    if (!auth) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
+
+    const parsed = await parseJsonBody(request)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const action = parsed.data.action as StoreStatusAction | undefined
+    const todayWib =
+      typeof parsed.data.date === 'string' && isValidDateString(parsed.data.date)
+        ? parsed.data.date
+        : getNowWib().date
+
+    const db = getDb()
+    const business = db.businesses.find((item) => item.id === auth.business.id)
+    if (!business) {
+      return fail(404, 'NOT_FOUND', 'Usaha tidak ditemukan')
+    }
+
+    let cancelledCount = 0
+    const nowIso = formatIsoWib()
+
+    if (action === 'close_finish_queue') {
+      business.status_toko = 'closing_after_queue'
+      business.tutup_sampai_tanggal = null
+    } else if (action === 'close_cancel_all') {
+      business.status_toko = 'closed'
+      business.tutup_sampai_tanggal = null
+      for (const booking of db.bookings) {
+        if (
+          booking.business_id === business.id &&
+          booking.tanggal === todayWib &&
+          isActiveBookingStatus(booking.status)
+        ) {
+          booking.status = 'batal'
+          booking.updated_at = nowIso
+          cancelledCount += 1
+        }
+      }
+    } else if (action === 'reopen_now') {
+      business.status_toko = 'open'
+      business.tutup_sampai_tanggal = null
+      business.tanggal_libur_khusus = business.tanggal_libur_khusus.filter((d) => d !== todayWib)
+    } else if (action === 'reopen_tomorrow') {
+      business.status_toko = 'closed'
+      business.tutup_sampai_tanggal = addDays(todayWib, 1)
+    } else if (action === 'reopen_day_after_tomorrow') {
+      business.status_toko = 'closed'
+      business.tutup_sampai_tanggal = addDays(todayWib, 2)
+    } else {
+      return fail(400, 'VALIDATION_ERROR', 'Aksi status toko tidak dikenali')
+    }
+
+    saveDb(db)
+    return ok({ business, cancelled_count: cancelledCount })
   }),
 
   // --- Customer Auth (SIRAM Pelanggan) ---

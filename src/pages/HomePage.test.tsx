@@ -191,4 +191,40 @@ describe('HomePage (Dashboard Pembeli)', () => {
     expect(screen.getByText('081298765432')).toBeInTheDocument()
     expect(screen.getByText('Bandung')).toBeInTheDocument()
   })
+
+  it('menampilkan kartu UMKM berwarna abu-abu dengan tombol Tutup saat toko tutup/libur', () => {
+    window.localStorage.clear()
+    window.localStorage.setItem(
+      'bootcamp_mock_db_v2',
+      JSON.stringify({
+        businesses: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            slug: 'pangkas-rapi-studio',
+            nama_usaha: 'Pangkas Rapi Studio',
+            deskripsi: 'Barbershop lokal',
+            alamat: 'Jl. Buah Batu No. 128',
+            link_gmaps: null,
+            no_wa: '6281234567890',
+            jam_buka: '09:00',
+            jam_tutup: '20:00',
+            jam_istirahat_mulai: null,
+            jam_istirahat_selesai: null,
+            hari_libur_rutin: [],
+            tanggal_libur_khusus: [],
+            enable_staff_selection: false,
+            timezone: 'Asia/Jakarta',
+            status_toko: 'closed',
+            tutup_sampai_tanggal: null,
+          },
+        ],
+      }),
+    )
+
+    renderHome()
+
+    const barberCard = screen.getByTestId('umkm-card-pangkas-rapi-studio')
+    expect(barberCard).toHaveAttribute('data-store-closed', 'true')
+    expect(within(barberCard).getByRole('button', { name: /^tutup$/i })).toBeDisabled()
+  })
 })
