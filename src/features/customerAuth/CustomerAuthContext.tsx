@@ -1,3 +1,4 @@
+import { QueryClientContext } from '@tanstack/react-query'
 import {
   createContext,
   useCallback,
@@ -13,6 +14,7 @@ import {
   loginCustomer,
   loginCustomerWithGoogle,
   logoutCustomer,
+  queryKeys,
   registerCustomer,
   updateCustomerProfile,
   type CustomerLoginRequest,
@@ -79,6 +81,7 @@ export interface CustomerAuthContextValue {
 const CustomerAuthContext = createContext<CustomerAuthContextValue | null>(null)
 
 export function CustomerAuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useContext(QueryClientContext)
   const [customer, setCustomer] = useState<CustomerProfile | null>(() => readCustomerSession())
   const [isLoading, setIsLoading] = useState(false)
   const sessionVersionRef = useRef(0)
@@ -173,10 +176,11 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       sessionVersionRef.current += 1
       setCustomer(null)
       saveCustomerSession(null)
+      queryClient?.removeQueries({ queryKey: queryKeys.customerBookings })
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [queryClient])
 
   return (
     <CustomerAuthContext.Provider

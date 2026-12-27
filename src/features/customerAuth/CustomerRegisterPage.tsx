@@ -1,17 +1,19 @@
 import { EyeIcon, EyeOffIcon, Loader2Icon } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useContext, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getFriendlyErrorMessage } from '@/api'
-import { BrandLogo } from '@/components/shared'
+import { BrandLogo, SessionSwitchDialog } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { AuthContext } from '@/features/auth'
 import { useCustomerAuth } from './CustomerAuthContext'
 
 export function CustomerRegisterPage() {
   const navigate = useNavigate()
+  const adminAuth = useContext(AuthContext)
   const { register, isLoading } = useCustomerAuth()
   const [nama, setNama] = useState('')
   const [email, setEmail] = useState('')
@@ -19,7 +21,20 @@ export function CustomerRegisterPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [isLoggingOutAdmin, setIsLoggingOutAdmin] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const activeAdminUser = adminAuth?.isAuthenticated ? adminAuth.user : null
+
+  const handleConfirmLogoutAdmin = async () => {
+    if (!adminAuth) return
+    setIsLoggingOutAdmin(true)
+    try {
+      await adminAuth.logout()
+      toast.info('Sesi admin telah keluar. Silakan lanjutkan pendaftaran pelanggan.')
+    } finally {
+      setIsLoggingOutAdmin(false)
+    }
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -203,6 +218,22 @@ export function CustomerRegisterPage() {
           </CardContent>
         </Card>
       </div>
+
+      <SessionSwitchDialog
+        open={Boolean(activeAdminUser)}
+        activeRole="admin"
+        activeLabel={
+          activeAdminUser ? `${activeAdminUser.nama_usaha} (${activeAdminUser.email})` : ''
+        }
+        targetRoleLabel="Akun Pelanggan"
+        isPending={isLoggingOutAdmin}
+        onConfirmLogout={() => {
+          void handleConfirmLogoutAdmin()
+        }}
+        onStay={() => {
+          void navigate('/admin', { replace: true })
+        }}
+      />
     </div>
   )
 }
