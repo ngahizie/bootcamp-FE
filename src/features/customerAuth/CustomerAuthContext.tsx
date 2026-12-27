@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   getCustomerMe,
   isApiError,
@@ -73,20 +81,22 @@ const CustomerAuthContext = createContext<CustomerAuthContextValue | null>(null)
 export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const [customer, setCustomer] = useState<CustomerProfile | null>(() => readCustomerSession())
   const [isLoading, setIsLoading] = useState(false)
+  const sessionVersionRef = useRef(0)
 
   useEffect(() => {
     if (import.meta.env.MODE === 'test') {
       return
     }
     let active = true
+    const mountVersion = sessionVersionRef.current
     void getCustomerMe()
       .then((res) => {
-        if (!active) return
+        if (!active || sessionVersionRef.current !== mountVersion) return
         setCustomer(res.customer)
         saveCustomerSession(res.customer)
       })
       .catch((error: unknown) => {
-        if (!active) return
+        if (!active || sessionVersionRef.current !== mountVersion) return
         if (isApiError(error) && error.status === 401) {
           setCustomer(null)
           saveCustomerSession(null)
@@ -101,6 +111,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true)
     try {
       const res = await loginCustomer(payload)
+      sessionVersionRef.current += 1
       setCustomer(res.customer)
       saveCustomerSession(res.customer)
       return res.customer
@@ -113,6 +124,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true)
     try {
       const res = await registerCustomer(payload)
+      sessionVersionRef.current += 1
       setCustomer(res.customer)
       saveCustomerSession(res.customer)
       return res.customer
@@ -127,6 +139,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       const redirectUri =
         typeof window !== 'undefined' ? `${window.location.origin}/auth/google/callback` : undefined
       const res = await loginCustomerWithGoogle({ code, redirect_uri: redirectUri })
+      sessionVersionRef.current += 1
       setCustomer(res.customer)
       saveCustomerSession(res.customer)
       return res.customer
@@ -144,6 +157,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
         is_new_user: false,
         needs_profile_completion: false,
       }
+      sessionVersionRef.current += 1
       setCustomer(completed)
       saveCustomerSession(completed)
       return completed
@@ -156,6 +170,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true)
     try {
       await logoutCustomer().catch(() => undefined)
+      sessionVersionRef.current += 1
       setCustomer(null)
       saveCustomerSession(null)
     } finally {

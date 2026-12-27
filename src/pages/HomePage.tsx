@@ -22,7 +22,7 @@ import {
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { getFriendlyErrorMessage } from '@/api'
+import { getFriendlyErrorMessage, isApiError } from '@/api'
 import { BrandLogo, EmptyState, ErrorState, LoadingSkeleton } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import {
@@ -88,6 +88,53 @@ const BOOKING_STATUS_CLASS: Readonly<Record<string, string>> = {
 const DEFAULT_BANDUNG_COORDS: Coordinates = {
   lat: -6.935,
   lng: 107.622,
+}
+
+const USER_COORDS_STORAGE_KEY = 'siram_user_coords_v1'
+
+function readStoredUserCoords(): Coordinates | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(USER_COORDS_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<Coordinates>
+    if (
+      typeof parsed.lat === 'number' &&
+      Number.isFinite(parsed.lat) &&
+      typeof parsed.lng === 'number' &&
+      Number.isFinite(parsed.lng)
+    ) {
+      return { lat: parsed.lat, lng: parsed.lng }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function saveStoredUserCoords(coords: Coordinates | null): void {
+  if (typeof window === 'undefined') return
+  try {
+    if (coords) {
+      window.localStorage.setItem(USER_COORDS_STORAGE_KEY, JSON.stringify(coords))
+    } else {
+      window.localStorage.removeItem(USER_COORDS_STORAGE_KEY)
+    }
+  } catch {
+    // Abaikan jika storage tidak tersedia
+  }
+}
+
+function formatProfileUpdateError(error: unknown): string {
+  if (isApiError(error) && error.details) {
+    const detailMessages = Object.values(error.details).filter(
+      (value): value is string => typeof value === 'string' && value.trim().length > 0,
+    )
+    if (detailMessages.length > 0) {
+      return `${getFriendlyErrorMessage(error)}: ${detailMessages.join(', ')}`
+    }
+  }
+  return getFriendlyErrorMessage(error)
 }
 
 const DEFAULT_FALLBACK_IMAGE =
@@ -159,10 +206,12 @@ export function HomePage() {
   const [loginTelepon, setLoginTelepon] = useState('')
   const [loginKota, setLoginKota] = useState('')
   const [profileEdited, setProfileEdited] = useState(false)
+  const [profileErrorMsg, setProfileErrorMsg] = useState<string | null>(null)
+  const [isSavingProfile, setIsSavingProfile] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<UmkmCategoryFilter>('all')
   const [sortBy, setSortBy] = useState<UmkmSortOption>('nearest')
-  const [userCoords, setUserCoords] = useState<Coordinates | null>(null)
+  const [userCoords, setUserCoords] = useState<Coordinates | null>(() => readStoredUserCoords())
   const [locating, setLocating] = useState(false)
   const [ticketCodeInput, setTicketCodeInput] = useState('')
   const localBookings = useMemo(() => readLocalBookings(customerUser), [customerUser])
@@ -178,6 +227,7 @@ export function HomePage() {
     setLoginEmail(customerUser?.email ?? '')
     setLoginTelepon(customerUser?.telepon ?? '')
     setLoginKota(customerUser?.kota ?? '')
+    setProfileErrorMsg(null)
     setProfileEdited(true)
     setLoginModalOpen(true)
   }
@@ -186,6 +236,7 @@ export function HomePage() {
     setLoginModalOpen(open)
     if (!open) {
       setProfileEdited(false)
+      setProfileErrorMsg(null)
       if (needsOnboarding) {
         setDismissedOnboarding(true)
       }
@@ -194,26 +245,37 @@ export function HomePage() {
 
   const handleCustomerLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    setProfileErrorMsg(null)
+
     const nama = effectiveNama.trim()
     const email = effectiveEmail.trim()
     const telepon = effectiveTelepon.trim()
     const kota = effectiveKota.trim() || undefined
     if (!nama || !email || !telepon) {
-      toast.error('Nama, email, dan nomor telepon wajib diisi.')
+      const msg = 'Nama, email, dan nomor telepon wajib diisi.'
+      setProfileErrorMsg(msg)
+      toast.error(msg)
       return
     }
     if (customerAuth && customerUser) {
+      setIsSavingProfile(true)
       try {
         await customerAuth.updateProfile({ nama, email, telepon, kota })
         setLoginModalOpen(false)
         setDismissedOnboarding(false)
         setProfileEdited(false)
+        setProfileErrorMsg(null)
         toast.success(
           needsOnboarding ? 'Data akun berhasil dilengkapi!' : 'Profil pelanggan diperbarui.',
         )
         return
-      } catch {
-        // Fallback ke sesi lokal jika API belum tersedia
+      } catch (error) {
+        const msg = formatProfileUpdateError(error)
+        setProfileErrorMsg(msg)
+        toast.error(msg)
+        return
+      } finally {
+        setIsSavingProfile(false)
       }
     }
     const profile: CustomerProfile = {
@@ -231,6 +293,7 @@ export function HomePage() {
     setLoginModalOpen(false)
     setDismissedOnboarding(false)
     setProfileEdited(false)
+    setProfileErrorMsg(null)
     toast.success(needsOnboarding ? 'Data akun berhasil dilengkapi!' : `Selamat datang, ${nama}!`)
   }
 
@@ -291,10 +354,12 @@ export function HomePage() {
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setUserCoords({
+        const coords: Coordinates = {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
-        })
+        }
+        setUserCoords(coords)
+        saveStoredUserCoords(coords)
         setSortBy('nearest')
         setLocating(false)
         toast.success('Jarak UMKM diperbarui sesuai lokasi Anda.')
@@ -323,11 +388,14 @@ export function HomePage() {
     void navigate(`/ticket/${encodeURIComponent(cleaned)}`)
   }
 
+  const customerKota = customerUser?.kota?.trim() ?? ''
   const locationLabel = locating
     ? 'Mencari lokasi Anda...'
     : userCoords
-      ? 'Lokasi Terdeteksi • Sekitar Anda'
-      : 'Bandung • Buah Batu, Braga, Dago & Sekitarnya'
+      ? customerKota
+        ? `${customerKota} • Sekitar Anda`
+        : 'Lokasi Terdeteksi • Sekitar Anda'
+      : customerKota || 'Bandung • Buah Batu, Braga, Dago & Sekitarnya'
 
   return (
     <div className="bg-background text-foreground flex min-h-svh flex-col">
@@ -499,7 +567,7 @@ export function HomePage() {
                   >
                     SIRAM: Sistem Reservasi &amp; Antrean UMKM di{' '}
                     <span className="text-brand-accent">
-                      {userCoords ? 'Sekitar Anda' : 'Bandung'}
+                      {userCoords ? 'Sekitar Anda' : customerKota || 'Bandung'}
                     </span>
                   </h1>
                   {hasActiveFilters ? (
@@ -1077,7 +1145,16 @@ export function HomePage() {
               void handleCustomerLogin(event)
             }}
             className="space-y-4"
+            noValidate
           >
+            {profileErrorMsg ? (
+              <div
+                role="alert"
+                className="bg-destructive/10 text-destructive border-destructive/20 rounded-xl border px-3 py-2 text-xs font-medium"
+              >
+                {profileErrorMsg}
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <label htmlFor="customer-login-nama" className="text-foreground text-xs font-medium">
                 Nama Lengkap
@@ -1175,9 +1252,16 @@ export function HomePage() {
 
             <Button
               type="submit"
+              disabled={isSavingProfile}
               className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 w-full rounded-full font-semibold"
             >
-              {needsOnboarding ? 'Simpan & Lanjutkan' : customerUser ? 'Simpan Profil' : 'Masuk'}
+              {isSavingProfile
+                ? 'Menyimpan...'
+                : needsOnboarding
+                  ? 'Simpan & Lanjutkan'
+                  : customerUser
+                    ? 'Simpan Profil'
+                    : 'Masuk'}
             </Button>
           </form>
         </DialogContent>
