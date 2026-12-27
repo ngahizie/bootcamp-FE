@@ -92,11 +92,11 @@ describe('AdminServicesPage', () => {
 
     const durasiInput = screen.getByLabelText('Durasi (menit)')
     await user.clear(durasiInput)
-    await user.type(durasiInput, '17')
+    await user.type(durasiInput, '0')
     await user.click(screen.getByRole('button', { name: 'Simpan Layanan' }))
 
     expect(await screen.findByText('Nama layanan wajib diisi.')).toBeInTheDocument()
-    expect(screen.getByText('Durasi harus kelipatan 5 menit.')).toBeInTheDocument()
+    expect(screen.getByText('Durasi minimal 1 menit.')).toBeInTheDocument()
 
     // Perbaiki input agar lolos validasi client, lalu simulasi error 400 dari server
     server.use(

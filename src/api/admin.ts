@@ -10,6 +10,8 @@ import type {
   UpdateBookingStatusRequest,
   UpdateBusinessRequest,
   UpdateServiceRequest,
+  UpdateStoreStatusRequest,
+  UpdateStoreStatusResponse,
 } from './types'
 
 export interface GetAdminBookingsParams {
@@ -79,6 +81,15 @@ export function getAdminBusiness(): Promise<Business> {
 export function updateAdminBusiness(payload: UpdateBusinessRequest): Promise<Business> {
   return apiRequest<Business>('/admin/business', {
     method: 'PUT',
+    body: payload,
+  })
+}
+
+export function updateAdminStoreStatus(
+  payload: UpdateStoreStatusRequest,
+): Promise<UpdateStoreStatusResponse> {
+  return apiRequest<UpdateStoreStatusResponse>('/admin/business/status', {
+    method: 'PATCH',
     body: payload,
   })
 }

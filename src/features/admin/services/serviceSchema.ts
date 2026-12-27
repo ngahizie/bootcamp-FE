@@ -2,9 +2,9 @@ import { z } from 'zod'
 
 export const MAX_SERVICE_NAME_LENGTH = 120
 export const MAX_SERVICE_PRICE = 100_000_000
-export const MIN_SERVICE_DURATION = 5
+export const MIN_SERVICE_DURATION = 1
 export const MAX_SERVICE_DURATION = 480
-export const SERVICE_DURATION_STEP = 5
+export const SERVICE_DURATION_STEP = 1
 
 export const serviceFormSchema = z.object({
   nama_layanan: z
@@ -20,11 +20,8 @@ export const serviceFormSchema = z.object({
   durasi_menit: z
     .number({ message: 'Durasi harus berupa angka.' })
     .int('Durasi harus berupa bilangan bulat menit.')
-    .min(MIN_SERVICE_DURATION, 'Durasi minimal 5 menit.')
-    .max(MAX_SERVICE_DURATION, 'Durasi maksimal 480 menit.')
-    .refine((value) => value % SERVICE_DURATION_STEP === 0, {
-      message: 'Durasi harus kelipatan 5 menit.',
-    }),
+    .min(MIN_SERVICE_DURATION, 'Durasi minimal 1 menit.')
+    .max(MAX_SERVICE_DURATION, 'Durasi maksimal 480 menit.'),
   is_active: z.boolean(),
 })
 

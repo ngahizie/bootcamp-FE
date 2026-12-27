@@ -1,8 +1,8 @@
 import {
   CheckCircle2Icon,
   ClockIcon,
+  LayoutGridIcon,
   PlayIcon,
-  ScissorsIcon,
   StickyNoteIcon,
   UserIcon,
   XCircleIcon,
@@ -82,7 +82,7 @@ export function BookingQueueCard({
 
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="inline-flex items-center gap-1.5">
-              <ScissorsIcon className="size-3.5 shrink-0" aria-hidden="true" />
+              <LayoutGridIcon className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{booking.service.nama_layanan}</span>
               <span className="text-xs">({formatDurasi(booking.service.durasi_menit)})</span>
             </span>

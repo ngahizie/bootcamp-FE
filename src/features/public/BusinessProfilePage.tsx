@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { UMKM_DIRECTORY, formatDistanceKm } from '@/data/umkmDirectory'
 import { formatRupiah, formatTanggal } from '@/lib/format'
 import { waMeLink } from '@/lib/phone'
+import { evaluateStoreAvailability } from '@/lib/storeOperational'
 import { getNowMinutesWIB, getTodayWIB, getWeekdayFromDateString, timeToMinutes } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { ServiceListCard } from './ServiceListCard'
@@ -183,6 +184,17 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
   const safeMapsUrl = isSafeHttpUrl(business.link_gmaps) ? business.link_gmaps : null
   const whatsappUrl = buildWhatsappUrl(business.no_wa, business.nama_usaha)
   const opStatus = getOperationalBadge(business)
+  const storeAvailability = evaluateStoreAvailability(business)
+  const isManuallyClosed =
+    business.status_toko === 'closed' || business.status_toko === 'closing_after_queue'
+  const effectiveIsOpen = !isManuallyClosed && !storeAvailability.isClosedToday && opStatus.isOpen
+  const effectiveStatusLabel = isManuallyClosed
+    ? storeAvailability.badgeLabel
+    : storeAvailability.isClosedToday
+      ? storeAvailability.badgeLabel
+      : opStatus.label
+  const heroImageUrl = business.foto_utama || directoryMeta?.imageUrl || null
+  const galleryPhotos = business.galeri_foto ?? []
 
   const lowestPrice =
     services.length > 0 ? Math.min(...services.map((service) => service.harga)) : null
@@ -208,13 +220,23 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
           aria-labelledby="business-name-heading"
           className="border-border bg-card overflow-hidden rounded-3xl border shadow-xs"
         >
-          <div className="from-brand-accent relative overflow-hidden bg-gradient-to-r via-emerald-600 to-teal-700 px-5 pt-6 pb-12 text-white sm:px-7">
-            {directoryMeta?.imageUrl ? (
+          <div
+            className={cn(
+              'relative overflow-hidden bg-gradient-to-r px-5 pt-6 pb-12 text-white sm:px-7',
+              isManuallyClosed
+                ? 'from-zinc-700 via-zinc-600 to-zinc-700'
+                : 'from-brand-accent via-emerald-600 to-teal-700',
+            )}
+          >
+            {heroImageUrl ? (
               <>
                 <img
-                  src={directoryMeta.imageUrl}
+                  src={heroImageUrl}
                   alt=""
-                  className="absolute inset-0 size-full object-cover opacity-30"
+                  className={cn(
+                    'absolute inset-0 size-full object-cover opacity-30',
+                    isManuallyClosed && 'grayscale',
+                  )}
                 />
                 <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/75 via-emerald-900/60 to-teal-900/70" />
               </>
@@ -229,7 +251,7 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
                 <Badge
                   className={cn(
                     'border',
-                    opStatus.isOpen
+                    effectiveIsOpen
                       ? 'border-emerald-200/40 bg-emerald-400/20 text-white'
                       : 'border-amber-200/40 bg-amber-400/20 text-white',
                   )}
@@ -238,10 +260,10 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
                     aria-hidden="true"
                     className={cn(
                       'mr-1.5 inline-block size-2 rounded-full',
-                      opStatus.isOpen ? 'bg-emerald-300' : 'bg-amber-300',
+                      effectiveIsOpen ? 'bg-emerald-300' : 'bg-amber-300',
                     )}
                   />
-                  {opStatus.label}
+                  {effectiveStatusLabel}
                 </Badge>
               </div>
 
@@ -258,11 +280,11 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-4">
                 <div className="bg-card border-border text-brand-accent relative z-10 -mt-10 flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 shadow-sm sm:-mt-12 sm:size-20">
-                  {directoryMeta?.imageUrl ? (
+                  {heroImageUrl ? (
                     <img
-                      src={directoryMeta.imageUrl}
+                      src={heroImageUrl}
                       alt={business.nama_usaha}
-                      className="size-full object-cover"
+                      className={cn('size-full object-cover', isManuallyClosed && 'grayscale')}
                     />
                   ) : (
                     <StoreIcon className="size-8 sm:size-9" aria-hidden="true" />
@@ -293,16 +315,28 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
 
               {/* Action Buttons */}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Button
-                  asChild
-                  size="lg"
-                  className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 rounded-full px-6 font-semibold shadow-xs"
-                >
-                  <a href={bookingBaseUrl}>
-                    <CalendarPlusIcon className="size-4" aria-hidden="true" />
-                    Booking Sekarang
-                  </a>
-                </Button>
+                {isManuallyClosed ? (
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="secondary"
+                    disabled
+                    className="min-h-11 rounded-full px-6 font-semibold"
+                  >
+                    {storeAvailability.badgeLabel}
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    size="lg"
+                    className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 rounded-full px-6 font-semibold shadow-xs"
+                  >
+                    <a href={bookingBaseUrl}>
+                      <CalendarPlusIcon className="size-4" aria-hidden="true" />
+                      Booking Sekarang
+                    </a>
+                  </Button>
+                )}
                 {whatsappUrl ? (
                   <Button
                     asChild
@@ -361,6 +395,28 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
                 </p>
               </div>
             </div>
+            {galleryPhotos.length > 0 ? (
+              <div className="border-border mt-5 border-t pt-4">
+                <p className="text-foreground mb-2.5 text-xs font-bold tracking-wide uppercase">
+                  Galeri Tempat
+                </p>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {galleryPhotos.map((photoUrl, index) => (
+                    <div
+                      key={`${photoUrl.slice(0, 32)}-${index}`}
+                      className="border-border aspect-video overflow-hidden rounded-xl border"
+                    >
+                      <img
+                        src={photoUrl}
+                        alt={`Foto ${business.nama_usaha} ${index + 1}`}
+                        loading="lazy"
+                        className="size-full object-cover"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         </section>
 

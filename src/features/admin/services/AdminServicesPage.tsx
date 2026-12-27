@@ -1,4 +1,4 @@
-import { ClockIcon, PencilIcon, PlusIcon, ScissorsIcon } from 'lucide-react'
+import { ClockIcon, LayoutGridIcon, PencilIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { getFriendlyErrorMessage } from '@/api'
@@ -104,7 +104,7 @@ export function AdminServicesPage() {
         />
       ) : services.length === 0 ? (
         <EmptyState
-          icon={<ScissorsIcon className="size-6" aria-hidden="true" />}
+          icon={<LayoutGridIcon className="size-6" aria-hidden="true" />}
           title="Belum ada layanan"
           description="Tambahkan layanan pertama agar pelanggan dapat mulai melakukan booking."
           action={

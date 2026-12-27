@@ -87,6 +87,9 @@ export const businessSettingsSchema = z
       }),
     ),
     enable_staff_selection: z.boolean(),
+    foto_utama: z.string().trim().optional(),
+    galeri_foto: z.array(z.string()).optional(),
+    jam_slot_terblokir: z.array(z.string()).optional(),
   })
   .superRefine((data, ctx) => {
     const openValid = isValidTimeString(data.jam_buka)
@@ -163,6 +166,9 @@ export function toBusinessFormValues(business: Business): BusinessSettingsFormVa
     hari_libur_rutin: [...business.hari_libur_rutin].sort((a, b) => a - b),
     tanggal_libur_khusus: [...business.tanggal_libur_khusus].sort(),
     enable_staff_selection: false,
+    foto_utama: business.foto_utama ?? '',
+    galeri_foto: [...(business.galeri_foto ?? [])],
+    jam_slot_terblokir: [...(business.jam_slot_terblokir ?? [])],
   }
 }
 
@@ -175,6 +181,7 @@ export function toUpdateBusinessPayload(values: BusinessSettingsFormValues): Upd
   const breakStart = values.jam_istirahat_mulai.trim()
   const breakEnd = values.jam_istirahat_selesai.trim()
   const hasBreak = breakStart !== '' && breakEnd !== ''
+  const fotoUtama = (values.foto_utama ?? '').trim()
 
   return {
     nama_usaha: values.nama_usaha.trim(),
@@ -189,5 +196,8 @@ export function toUpdateBusinessPayload(values: BusinessSettingsFormValues): Upd
     hari_libur_rutin: Array.from(new Set(values.hari_libur_rutin)).sort((a, b) => a - b),
     tanggal_libur_khusus: Array.from(new Set(values.tanggal_libur_khusus)).sort(),
     enable_staff_selection: false,
+    foto_utama: fotoUtama === '' ? null : fotoUtama,
+    galeri_foto: (values.galeri_foto ?? []).filter((item) => item.trim().length > 0).slice(0, 6),
+    jam_slot_terblokir: Array.from(new Set(values.jam_slot_terblokir ?? [])).sort(),
   }
 }

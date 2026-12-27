@@ -1,4 +1,5 @@
 import type { BookingStatus, Business, HolidayReason, Slot } from '@/api/types'
+import { parseBlockedTimeRange } from '@/lib/storeOperational'
 
 /**
  * Helper domain lokal untuk MSW mock sebelum utilitas FE-03 (`src/lib/{time,slot,phone,status}.ts`)
@@ -156,9 +157,29 @@ export function isActiveBookingStatus(status: BookingStatus): boolean {
 }
 
 export function getHolidayStatus(
-  business: Pick<Business, 'hari_libur_rutin' | 'tanggal_libur_khusus'>,
+  business: Pick<
+    Business,
+    'hari_libur_rutin' | 'tanggal_libur_khusus' | 'status_toko' | 'tutup_sampai_tanggal'
+  >,
   tanggal: string,
+  now: Date = new Date(),
 ): { is_holiday: boolean; holiday_reason: HolidayReason } {
+  const todayWib = getNowWib(now).date
+  const storeStatus = business.status_toko ?? 'open'
+  const reopenDate = business.tutup_sampai_tanggal ?? null
+
+  if (storeStatus === 'closing_after_queue' && tanggal === todayWib) {
+    return { is_holiday: true, holiday_reason: 'special' }
+  }
+  if (storeStatus === 'closed') {
+    if (reopenDate && tanggal < reopenDate) {
+      return { is_holiday: true, holiday_reason: 'special' }
+    }
+    if (!reopenDate && tanggal === todayWib) {
+      return { is_holiday: true, holiday_reason: 'special' }
+    }
+  }
+
   const weekday = getWeekday(tanggal)
   if (business.hari_libur_rutin.includes(weekday)) {
     return { is_holiday: true, holiday_reason: 'weekly' }
@@ -178,6 +199,9 @@ export function generateSlots(
     | 'jam_istirahat_selesai'
     | 'hari_libur_rutin'
     | 'tanggal_libur_khusus'
+    | 'jam_slot_terblokir'
+    | 'status_toko'
+    | 'tutup_sampai_tanggal'
   >,
   durasiMenit: number,
   tanggal: string,
@@ -186,7 +210,7 @@ export function generateSlots(
   granularityMinutes: number = SLOT_GRANULARITY_MINUTES,
   bufferMinutes: number = BOOKING_BUFFER_MINUTES,
 ): GeneratedSlotsResult {
-  const holiday = getHolidayStatus(business, tanggal)
+  const holiday = getHolidayStatus(business, tanggal, now)
   if (holiday.is_holiday) {
     return { ...holiday, slots: [] }
   }
@@ -221,29 +245,47 @@ export function generateSlots(
         range.start !== null && range.end !== null,
     )
 
+  const ceilToGranularity = (minutes: number): number =>
+    Math.ceil(minutes / granularityMinutes) * granularityMinutes
+
+  const blockedIntervals: Array<{ start: number; end: number }> = []
+  if (hasBreak) {
+    blockedIntervals.push({ start: breakStart, end: breakEnd })
+  }
+  for (const entry of business.jam_slot_terblokir ?? []) {
+    const parsed = parseBlockedTimeRange(entry)
+    if (parsed) {
+      blockedIntervals.push(parsed)
+    }
+  }
+  for (const range of activeRanges) {
+    blockedIntervals.push(range)
+  }
+
   const slots: Slot[] = []
-  for (let start = openMin; start + durasiMenit <= closeMin; start += granularityMinutes) {
-    const end = start + durasiMenit
+  let cursor = openMin
+  if (tanggal === nowWib.date) {
+    cursor = Math.max(cursor, ceilToGranularity(nowWib.minutes + bufferMinutes))
+  }
 
-    if (tanggal === nowWib.date && start < nowWib.minutes + bufferMinutes) {
-      continue
-    }
-
-    if (hasBreak && rangesOverlap(start, end, breakStart, breakEnd)) {
-      continue
-    }
-
-    const overlapsExisting = activeRanges.some((range) =>
-      rangesOverlap(start, end, range.start, range.end),
+  while (cursor + durasiMenit <= closeMin) {
+    const end = cursor + durasiMenit
+    const overlapping = blockedIntervals.filter((range) =>
+      rangesOverlap(cursor, end, range.start, range.end),
     )
-    if (overlapsExisting) {
+
+    if (overlapping.length > 0) {
+      const maxBlockedEnd = Math.max(...overlapping.map((range) => range.end))
+      const jumped = ceilToGranularity(maxBlockedEnd)
+      cursor = jumped > cursor ? jumped : cursor + granularityMinutes
       continue
     }
 
     slots.push({
-      jam_mulai: minutesToTime(start),
+      jam_mulai: minutesToTime(cursor),
       jam_selesai: minutesToTime(end),
     })
+    cursor += granularityMinutes
   }
 
   return {

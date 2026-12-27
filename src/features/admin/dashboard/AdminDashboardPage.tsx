@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CalendarIcon,
   ChevronLeftIcon,
@@ -6,7 +6,9 @@ import {
   ClipboardListIcon,
   MessageCircleIcon,
   PlusIcon,
+  PowerIcon,
   RefreshCwIcon,
+  StoreIcon,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -15,10 +17,12 @@ import {
   getFriendlyErrorMessage,
   isApiError,
   queryKeys,
+  updateAdminStoreStatus,
   type AdminBooking,
   type AdminBookingStatusFilter,
   type Business,
   type DailySummary,
+  type StoreStatusAction,
   type UpdateBookingStatusRequest,
 } from '@/api'
 import { EmptyState, ErrorState, LoadingSkeleton, PageHeader } from '@/components/shared'
@@ -26,11 +30,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatTanggal } from '@/lib/format'
+import { evaluateStoreAvailability } from '@/lib/storeOperational'
 import { getTodayWIB, isValidDateString } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { BookingQueueCard } from './BookingQueueCard'
 import { BookingSummaryCards } from './BookingSummaryCards'
 import { CancelBookingDialog } from './CancelBookingDialog'
+import { StoreStatusDialog } from './StoreStatusDialog'
 import { useAdminBookingsQuery, useUpdateBookingStatusMutation } from './useAdminBookings'
 import { WalkInSheet } from './WalkInSheet'
 import { buildWhatsAppConfirmationLink } from './whatsappTemplate'
@@ -93,30 +99,66 @@ export function AdminDashboardPage({
   headerActions,
   renderBookingActions,
 }: AdminDashboardPageProps) {
+  const queryClient = useQueryClient()
   const todayWib = getTodayWIB()
   const [selectedDate, setSelectedDate] = useState<string>(todayWib)
   const [statusFilter, setStatusFilter] = useState<AdminBookingStatusFilter>('all')
   const [cancelTarget, setCancelTarget] = useState<AdminBooking | null>(null)
   const [mutatingId, setMutatingId] = useState<string | null>(null)
   const [walkInOpen, setWalkInOpen] = useState(false)
+  const [storeDialogMode, setStoreDialogMode] = useState<'close' | 'reopen' | null>(null)
 
-  const needsBusinessFallback = !propBusinessSlug || !propBusinessName
   const businessQuery = useQuery<Business>({
     queryKey: queryKeys.adminBusiness,
     queryFn: getAdminBusiness,
-    enabled: needsBusinessFallback,
-    staleTime: 5 * 60_000,
+    staleTime: 60_000,
   })
 
   const resolvedBusinessSlug = propBusinessSlug || businessQuery.data?.slug || ''
-  const resolvedBusinessName = propBusinessName || businessQuery.data?.nama_usaha || 'Usaha Kami'
+  const resolvedBusinessName = businessQuery.data?.nama_usaha || propBusinessName || 'Usaha Kami'
 
   const bookingsQuery = useAdminBookingsQuery(selectedDate, statusFilter)
+  const todayBookingsQuery = useAdminBookingsQuery(todayWib, 'all')
   const statusMutation = useUpdateBookingStatusMutation()
+
+  const storeStatusMutation = useMutation({
+    mutationFn: (action: StoreStatusAction) => updateAdminStoreStatus({ action, date: todayWib }),
+    onSuccess: (res, action) => {
+      queryClient.setQueryData(queryKeys.adminBusiness, res.business)
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
+      void queryClient.invalidateQueries({ queryKey: ['public', 'business'] })
+      void queryClient.invalidateQueries({ queryKey: ['public', 'slots'] })
+      setStoreDialogMode(null)
+
+      if (action === 'close_finish_queue') {
+        toast.success('Pesanan baru ditutup. Silakan selesaikan antrean hingga pelanggan terakhir.')
+      } else if (action === 'close_cancel_all') {
+        toast.success(
+          res.cancelled_count > 0
+            ? `Toko ditutup dan ${res.cancelled_count} antrean aktif dibatalkan.`
+            : 'Toko berhasil ditutup.',
+        )
+      } else if (action === 'reopen_now') {
+        toast.success('Toko kembali buka sekarang dan siap menerima pesanan.')
+      } else if (action === 'reopen_tomorrow') {
+        toast.success('Toko dijadwalkan buka kembali besok.')
+      } else if (action === 'reopen_day_after_tomorrow') {
+        toast.success('Toko dijadwalkan buka kembali lusa.')
+      }
+    },
+    onError: (error) => {
+      toast.error(getFriendlyErrorMessage(error))
+    },
+  })
 
   const summary = bookingsQuery.data?.summary ?? EMPTY_SUMMARY
   const bookings = bookingsQuery.data?.bookings ?? []
   const isToday = selectedDate === todayWib
+  const todaySummary = isToday ? summary : (todayBookingsQuery.data?.summary ?? EMPTY_SUMMARY)
+  const activeTodayCount = todaySummary.menunggu + todaySummary.sedang_dilayani
+  const availability = businessQuery.data
+    ? evaluateStoreAvailability(businessQuery.data, todayWib)
+    : null
 
   const handleDateInputChange = (value: string) => {
     if (isValidDateString(value)) {
@@ -176,10 +218,10 @@ export function AdminDashboardPage({
               type="button"
               size="sm"
               onClick={() => setWalkInOpen(true)}
-              className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 gap-1.5"
+              className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 gap-1.5 rounded-full px-4"
             >
               <PlusIcon className="size-4" aria-hidden="true" />
-              Tambah Walk-in
+              Tambah Walk-in / WA
             </Button>
             {headerActions}
             <Button
@@ -202,6 +244,91 @@ export function AdminDashboardPage({
           </div>
         }
       />
+
+      {/* Panel Cepat Status Buka / Tutup Toko */}
+      {availability ? (
+        <section
+          aria-label="Status operasional toko"
+          className={cn(
+            'flex flex-col gap-3 rounded-2xl border p-4 shadow-2xs transition-colors sm:flex-row sm:items-center sm:justify-between',
+            !availability.isClosedToday
+              ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30'
+              : availability.status === 'closing_after_queue'
+                ? 'border-amber-300 bg-amber-50/80 dark:border-amber-800 dark:bg-amber-950/30'
+                : 'border-border bg-muted/60',
+          )}
+        >
+          <div className="flex items-start gap-3">
+            <span
+              className={cn(
+                'mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl',
+                !availability.isClosedToday
+                  ? 'bg-brand-accent text-brand-accent-foreground'
+                  : availability.status === 'closing_after_queue'
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-muted-foreground/20 text-muted-foreground',
+              )}
+            >
+              <StoreIcon className="size-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-foreground text-sm font-bold">{resolvedBusinessName}</span>
+                <span
+                  data-testid="store-status-badge"
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                    !availability.isClosedToday
+                      ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300'
+                      : availability.status === 'closing_after_queue'
+                        ? 'bg-amber-600/15 text-amber-900 dark:text-amber-300'
+                        : 'bg-muted-foreground/20 text-muted-foreground',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'size-2 rounded-full',
+                      !availability.isClosedToday
+                        ? 'bg-emerald-500'
+                        : availability.status === 'closing_after_queue'
+                          ? 'bg-amber-500'
+                          : 'bg-muted-foreground',
+                    )}
+                  />
+                  {availability.badgeLabel}
+                </span>
+              </div>
+              <p className="text-muted-foreground text-xs">{availability.detailLabel}</p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {!availability.isClosedToday ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setStoreDialogMode('close')}
+                className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive min-h-11 gap-1.5 rounded-full px-4 font-semibold"
+              >
+                <PowerIcon className="size-4" aria-hidden="true" />
+                Tutup Toko
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setStoreDialogMode('reopen')}
+                className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 gap-1.5 rounded-full px-4 font-semibold"
+              >
+                <PowerIcon className="size-4" aria-hidden="true" />
+                Buka Toko
+              </Button>
+            )}
+          </div>
+        </section>
+      ) : null}
 
       {/* Pemilih tanggal (default hari ini WIB) */}
       <div className="bg-card border-border flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3">
@@ -386,6 +513,20 @@ export function AdminDashboardPage({
           }
         }}
         onConfirm={handleConfirmCancel}
+      />
+
+      <StoreStatusDialog
+        mode={storeDialogMode}
+        activeCustomerCount={activeTodayCount}
+        isPending={storeStatusMutation.isPending}
+        onOpenChange={(open) => {
+          if (!open) {
+            setStoreDialogMode(null)
+          }
+        }}
+        onSelectAction={(action) => {
+          storeStatusMutation.mutate(action)
+        }}
       />
     </div>
   )

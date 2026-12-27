@@ -251,9 +251,11 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
       within(screen.getByRole('main')).getByRole('button', { name: /^masuk$/i }),
     ).toBeInTheDocument()
 
-    // Pindah ke tab Tiket dan submit kode booking
+    // Pindah ke tab Tiket (belum login -> tanpa akses cepat contoh, lalu submit kode booking)
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
     expect(screen.getByRole('heading', { name: /cek status tiket/i })).toBeInTheDocument()
+    expect(screen.queryByText(/akses cepat/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '#INV-P6Q7R8' })).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText(/kode booking tiket/i), '#inv-p6q7r8')
     await user.click(screen.getByRole('button', { name: /cek tiket/i }))
@@ -261,7 +263,68 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-P6Q7R8')
   })
 
+  it('menampilkan daftar kartu tiket persegi panjang saat pelanggan sudah login', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-demo-1',
+        nama: 'Budi Santoso',
+        email: 'budi@example.com',
+        telepon: '081234567890',
+        provider: 'local',
+      }),
+    )
+    window.localStorage.setItem(
+      'bootcamp_mock_db_v2',
+      JSON.stringify({
+        businesses: [
+          {
+            id: 'biz-1',
+            slug: 'pangkas-rapi-studio',
+            nama_usaha: 'Pangkas Rapi Studio',
+          },
+        ],
+        services: [
+          {
+            id: 'srv-1',
+            nama_layanan: 'Cuci & Potong',
+          },
+        ],
+        bookings: [
+          {
+            id: 'bk-1',
+            business_id: 'biz-1',
+            service_id: 'srv-1',
+            kode_booking: 'INV-G8H9J2',
+            nama_pelanggan: 'Budi Santoso',
+            no_wa: '6281234567890',
+            tanggal: '2026-12-27',
+            jam_mulai: '10:00',
+            jam_selesai: '10:45',
+            status: 'sedang_dilayani',
+          },
+        ],
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderHome()
+
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
+
+    expect(screen.queryByText(/akses cepat/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /tiket saya/i })).toBeInTheDocument()
+
+    const ticketCard = screen.getByTestId('ticket-card-INV-G8H9J2')
+    expect(ticketCard).toHaveAttribute('href', '/ticket/INV-G8H9J2')
+    expect(ticketCard).toHaveTextContent('Pangkas Rapi Studio')
+    expect(ticketCard).toHaveTextContent('Cuci & Potong')
+    expect(ticketCard).toHaveTextContent('Sedang Dilayani')
+  })
+
   it('menampilkan popup lengkapi data otomatis saat akun Google baru mendaftar', async () => {
+    window.localStorage.clear()
     window.localStorage.setItem(
       'siram_customer_session_v1',
       JSON.stringify({
@@ -290,6 +353,42 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     expect(screen.getByText('081298765432')).toBeInTheDocument()
     expect(screen.getByText('Bandung')).toBeInTheDocument()
+  })
+
+  it('menampilkan kartu UMKM berwarna abu-abu dengan tombol Tutup saat toko tutup/libur', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem(
+      'bootcamp_mock_db_v2',
+      JSON.stringify({
+        businesses: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            slug: 'pangkas-rapi-studio',
+            nama_usaha: 'Pangkas Rapi Studio',
+            deskripsi: 'Barbershop lokal',
+            alamat: 'Jl. Buah Batu No. 128',
+            link_gmaps: null,
+            no_wa: '6281234567890',
+            jam_buka: '09:00',
+            jam_tutup: '20:00',
+            jam_istirahat_mulai: null,
+            jam_istirahat_selesai: null,
+            hari_libur_rutin: [],
+            tanggal_libur_khusus: [],
+            enable_staff_selection: false,
+            timezone: 'Asia/Jakarta',
+            status_toko: 'closed',
+            tutup_sampai_tanggal: null,
+          },
+        ],
+      }),
+    )
+
+    renderHome()
+
+    const barberCard = await screen.findByTestId('umkm-card-pangkas-rapi-studio')
+    expect(barberCard).toHaveAttribute('data-store-closed', 'true')
+    expect(within(barberCard).getByRole('button', { name: /^tutup$/i })).toBeDisabled()
   })
 
   it('menampilkan empty state dan error retry di tab Aktivitas berdasarkan respons API', async () => {

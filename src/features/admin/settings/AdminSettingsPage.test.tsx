@@ -196,4 +196,40 @@ describe('AdminSettingsPage (integrasi MSW)', () => {
     expect(openSlots.slots.length).toBeGreaterThan(0)
     expect(openSlots.slots.every((s) => s.jam_mulai >= '10:00')).toBe(true)
   })
+
+  it('menambah dan menghapus jam istirahat tambahan lalu memengaruhi slot tersedia', async () => {
+    const user = userEvent.setup()
+    renderSettingsPage()
+
+    await user.click(await screen.findByRole('button', { name: /tambah jam istirahat/i }))
+
+    const startInput = screen.getByLabelText(/^dari jam$/i)
+    const endInput = screen.getByLabelText(/^sampai jam$/i)
+
+    await user.type(startInput, '15:15')
+    await user.type(endInput, '15:45')
+    await user.click(screen.getByRole('button', { name: /^tambah$/i }))
+
+    expect(screen.getByText('15:15–15:45')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /simpan pengaturan/i }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /simpan pengaturan/i })).toBeDisabled()
+    })
+
+    const publicBusiness = await getBusinessBySlug('pangkas-rapi-studio')
+    expect(publicBusiness.business.jam_slot_terblokir).toContain('15:15-15:45')
+
+    const openDate = getNextOpenDate(
+      publicBusiness.business.hari_libur_rutin,
+      publicBusiness.business.tanggal_libur_khusus,
+    )
+    const slots = await getAvailableSlots(
+      'pangkas-rapi-studio',
+      publicBusiness.services[0].id,
+      openDate,
+    )
+    expect(slots.slots.some((s) => s.jam_mulai === '15:15')).toBe(false)
+    expect(slots.slots.some((s) => s.jam_mulai === '15:30')).toBe(false)
+  })
 })

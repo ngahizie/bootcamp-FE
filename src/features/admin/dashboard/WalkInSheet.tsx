@@ -370,10 +370,22 @@ function WalkInSheetBody({ businessSlug, initialDate, onClose, onCreated }: Walk
           <Label htmlFor="walkin-note">
             Catatan <span className="text-muted-foreground font-normal">(opsional)</span>
           </Label>
+          <div className="flex flex-wrap gap-1.5 pb-1">
+            {['Datang langsung', 'Booking via WA'].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setValue('catatan', preset, { shouldDirty: true })}
+                className="border-border bg-muted/50 hover:border-brand-accent hover:text-brand-accent rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
+              >
+                + {preset}
+              </button>
+            ))}
+          </div>
           <Textarea
             id="walkin-note"
             rows={2}
-            placeholder="Mis. tamu langsung, potong pendek samping"
+            placeholder="Mis. tamu langsung, booking via WA, potong pendek samping"
             aria-invalid={Boolean(errors.catatan)}
             {...register('catatan')}
           />
