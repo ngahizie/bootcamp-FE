@@ -197,16 +197,18 @@ describe('AdminSettingsPage (integrasi MSW)', () => {
     expect(openSlots.slots.every((s) => s.jam_mulai >= '10:00')).toBe(true)
   })
 
-  it('menambah dan menghapus rentang jam tutup manual lalu memengaruhi slot tersedia', async () => {
+  it('menambah dan menghapus jam istirahat tambahan lalu memengaruhi slot tersedia', async () => {
     const user = userEvent.setup()
     renderSettingsPage()
 
-    const startInput = await screen.findByLabelText(/^dari jam$/i)
+    await user.click(await screen.findByRole('button', { name: /tambah jam istirahat/i }))
+
+    const startInput = screen.getByLabelText(/^dari jam$/i)
     const endInput = screen.getByLabelText(/^sampai jam$/i)
 
     await user.type(startInput, '15:15')
     await user.type(endInput, '15:45')
-    await user.click(screen.getByRole('button', { name: /tambah jam ditutup/i }))
+    await user.click(screen.getByRole('button', { name: /^tambah$/i }))
 
     expect(screen.getByText('15:15–15:45')).toBeInTheDocument()
 

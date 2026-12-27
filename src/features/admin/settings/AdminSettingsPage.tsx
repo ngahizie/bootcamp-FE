@@ -18,7 +18,7 @@ import { AdminLayout, type AdminNavTab } from '@/components/layout'
 import { ErrorState, LoadingSkeleton, PageHeader } from '@/components/shared'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -60,6 +60,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
   const [blockStartInput, setBlockStartInput] = useState('')
   const [blockEndInput, setBlockEndInput] = useState('')
   const [blockInputError, setBlockInputError] = useState<string | null>(null)
+  const [extraBreakOpen, setExtraBreakOpen] = useState(false)
 
   const {
     register,
@@ -265,10 +266,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
       onLogout={onLogout ?? (() => {})}
     >
       <div className="space-y-5">
-        <PageHeader
-          title="Pengaturan Usaha"
-          description="Atur profil usaha, jam operasional, istirahat, dan hari libur untuk menentukan slot tersedia."
-        />
+        <PageHeader title="Pengaturan Usaha" />
 
         {isPending ? (
           <LoadingSkeleton variant="page" count={3} label="Memuat pengaturan usaha..." />
@@ -286,9 +284,6 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
             <Card>
               <CardHeader>
                 <CardTitle>Link Halaman Booking Publik</CardTitle>
-                <CardDescription>
-                  Bagikan tautan ini di bio Instagram atau profil Google Maps usaha Anda.
-                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <Input
@@ -335,15 +330,11 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                   <ImagePlusIcon className="text-brand-accent size-5" aria-hidden="true" />
                   Foto Tempat &amp; Galeri
                 </CardTitle>
-                <CardDescription>
-                  Upload foto utama dan suasana tempat agar tampilan usaha lebih meyakinkan bagi
-                  pelanggan.
-                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-5">
+              <CardContent className="space-y-4">
                 {/* Foto Utama */}
                 <div className="space-y-2">
-                  <Label htmlFor="foto_utama">Foto Utama / Sampul Usaha</Label>
+                  <Label htmlFor="foto_utama">Foto Utama</Label>
                   {fotoUtama ? (
                     <div className="border-border relative h-44 w-full overflow-hidden rounded-2xl border sm:h-52">
                       <img
@@ -362,20 +353,13 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                         Hapus
                       </Button>
                     </div>
-                  ) : (
-                    <div className="border-border bg-muted/30 flex h-32 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-4 text-center">
-                      <ImagePlusIcon className="text-muted-foreground size-6" aria-hidden="true" />
-                      <p className="text-muted-foreground text-xs">
-                        Belum ada foto utama custom (memakai foto default).
-                      </p>
-                    </div>
-                  )}
+                  ) : null}
 
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
                       id="foto_utama"
                       type="url"
-                      placeholder="Tempel URL foto (https://...) atau upload dari perangkat"
+                      placeholder="URL foto utama"
                       className="min-h-11 flex-1"
                       {...register('foto_utama')}
                     />
@@ -396,12 +380,10 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                 {/* Galeri Tambahan */}
                 <div className="border-border space-y-2.5 border-t pt-4">
                   <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="galeri_url_baru">
-                      Galeri Foto Tambahan ({galeriFoto.length}/6)
-                    </Label>
+                    <Label htmlFor="galeri_url_baru">Galeri Foto ({galeriFoto.length}/6)</Label>
                     <label className="text-brand-accent inline-flex cursor-pointer items-center gap-1 text-xs font-semibold hover:underline">
                       <UploadIcon className="size-3.5" aria-hidden="true" />
-                      <span>Upload dari Galeri</span>
+                      <span>Upload Galeri</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -416,7 +398,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                     <Input
                       id="galeri_url_baru"
                       type="url"
-                      placeholder="Tempel URL foto tambahan (https://...)"
+                      placeholder="URL foto tambahan"
                       value={galleryUrlInput}
                       onChange={(event) => setGalleryUrlInput(event.target.value)}
                       className="min-h-11 flex-1"
@@ -455,11 +437,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                         </div>
                       ))}
                     </div>
-                  ) : (
-                    <p className="text-muted-foreground text-xs">
-                      Tambahkan hingga 6 foto ruangan, fasilitas, atau hasil layanan Anda.
-                    </p>
-                  )}
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
@@ -468,9 +446,6 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
             <Card className="rounded-2xl">
               <CardHeader>
                 <CardTitle>Profil Usaha</CardTitle>
-                <CardDescription>
-                  Informasi yang tampil di halaman publik pelanggan.
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-1.5">
@@ -487,12 +462,12 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="deskripsi">Deskripsi Singkat</Label>
+                  <Label htmlFor="deskripsi">Deskripsi</Label>
                   <Textarea
                     id="deskripsi"
                     rows={3}
                     aria-invalid={Boolean(errors.deskripsi)}
-                    placeholder="Contoh: Barbershop lokal modern & rapi tanpa antre lama."
+                    placeholder="Deskripsi singkat usaha"
                     {...register('deskripsi')}
                   />
                   {errors.deskripsi ? (
@@ -501,7 +476,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="alamat">Alamat Lengkap</Label>
+                  <Label htmlFor="alamat">Alamat</Label>
                   <Textarea
                     id="alamat"
                     rows={2}
@@ -515,7 +490,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="no_wa">Nomor WhatsApp Usaha</Label>
+                    <Label htmlFor="no_wa">Nomor WhatsApp</Label>
                     <Input
                       id="no_wa"
                       type="tel"
@@ -524,20 +499,17 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                       className="min-h-11"
                       {...register('no_wa')}
                     />
-                    <p className="text-muted-foreground text-xs">
-                      Otomatis dinormalisasi ke format 628xxx saat disimpan.
-                    </p>
                     {errors.no_wa ? (
                       <p className="text-destructive text-xs">{errors.no_wa.message}</p>
                     ) : null}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="link_gmaps">Link Google Maps (opsional)</Label>
+                    <Label htmlFor="link_gmaps">Link Google Maps</Label>
                     <Input
                       id="link_gmaps"
                       type="url"
-                      placeholder="https://maps.google.com/?q=..."
+                      placeholder="https://maps.google.com/..."
                       aria-invalid={Boolean(errors.link_gmaps)}
                       className="min-h-11"
                       {...register('link_gmaps')}
@@ -550,18 +522,13 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
               </CardContent>
             </Card>
 
-            {/* Jam Operasional, ISOMA & Jam Slot Booking */}
+            {/* Jam Operasional & Istirahat */}
             <Card className="rounded-2xl">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ClockIcon className="text-brand-accent size-5" aria-hidden="true" />
-                  Jam Operasional, ISOMA &amp; Slot Booking
+                  Jam Operasional &amp; Istirahat
                 </CardTitle>
-                <CardDescription>
-                  Jam booking dihitung otomatis sesuai durasi tiap layanan (dibulatkan ke kelipatan
-                  15 menit dari pesanan sebelumnya), dan jam istirahat otomatis tidak dapat
-                  di-booking.
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -596,7 +563,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="jam_istirahat_mulai">Jam Istirahat Mulai (opsional)</Label>
+                    <Label htmlFor="jam_istirahat_mulai">Jam Istirahat Mulai</Label>
                     <Input
                       id="jam_istirahat_mulai"
                       type="time"
@@ -612,7 +579,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="jam_istirahat_selesai">Jam Istirahat Selesai (opsional)</Label>
+                    <Label htmlFor="jam_istirahat_selesai">Jam Istirahat Selesai</Label>
                     <Input
                       id="jam_istirahat_selesai"
                       type="time"
@@ -628,7 +595,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                   </div>
                 </div>
 
-                {/* Preset cepat ISOMA */}
+                {/* Preset cepat ISOMA & tombol tambah istirahat */}
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
@@ -648,107 +615,120 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                   >
                     Hapus Istirahat
                   </Button>
-                </div>
-
-                {/* Pengaturan Tambah / Kurangi Jam Tutup Manual */}
-                <div className="border-border space-y-3 border-t pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <Label htmlFor="jam_tutup_tambahan_mulai">
-                        Jam Ditutup Manual (Tambah / Kurangi Sendiri)
-                      </Label>
-                      <p className="text-muted-foreground text-xs">
-                        Jam istirahat di atas otomatis tidak bisa di-booking. Tambahkan rentang jam
-                        tambahan di bawah bila ada jeda khusus (mis. sholat Jumat, briefing, atau
-                        tutup sementara).
-                      </p>
-                    </div>
-                    {blockedSlots.length > 0 ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setValue('jam_slot_terblokir', [], { shouldDirty: true })}
-                        className="text-xs"
-                      >
-                        Hapus Semua ({blockedSlots.length})
-                      </Button>
-                    ) : null}
-                  </div>
-
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <div className="flex-1 space-y-1">
-                      <Label htmlFor="jam_tutup_tambahan_mulai" className="text-xs">
-                        Dari Jam
-                      </Label>
-                      <Input
-                        id="jam_tutup_tambahan_mulai"
-                        type="time"
-                        value={blockStartInput}
-                        onChange={(e) => {
-                          setBlockStartInput(e.target.value)
-                          if (blockInputError) setBlockInputError(null)
-                        }}
-                        className="min-h-11"
-                      />
-                    </div>
-                    <div className="flex-1 space-y-1">
-                      <Label htmlFor="jam_tutup_tambahan_selesai" className="text-xs">
-                        Sampai Jam
-                      </Label>
-                      <Input
-                        id="jam_tutup_tambahan_selesai"
-                        type="time"
-                        value={blockEndInput}
-                        onChange={(e) => {
-                          setBlockEndInput(e.target.value)
-                          if (blockInputError) setBlockInputError(null)
-                        }}
-                        className="min-h-11"
-                      />
-                    </div>
+                  {!extraBreakOpen && blockedSlots.length === 0 ? (
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={handleAddBlockedWindow}
-                      className="min-h-11 shrink-0 gap-1.5"
+                      size="sm"
+                      onClick={() => setExtraBreakOpen(true)}
+                      className="gap-1 rounded-full text-xs"
                     >
-                      <PlusIcon className="size-4" aria-hidden="true" />
-                      Tambah Jam Ditutup
+                      <PlusIcon className="size-3.5" aria-hidden="true" />
+                      Tambah Jam Istirahat
                     </Button>
-                  </div>
-
-                  {blockInputError ? (
-                    <p className="text-destructive text-xs">{blockInputError}</p>
                   ) : null}
-
-                  {blockedSlots.length > 0 ? (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {blockedSlots.map((entry) => (
-                        <Badge
-                          key={entry}
-                          variant="secondary"
-                          className="gap-1.5 py-1.5 pr-1.5 pl-3 font-mono text-xs tabular-nums"
-                        >
-                          <span>{formatBlockedTimeRange(entry)}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveBlockedWindow(entry)}
-                            aria-label={`Hapus jam tutup ${entry}`}
-                            className="hover:bg-muted-foreground/20 inline-flex size-6 items-center justify-center rounded-full"
-                          >
-                            <XIcon className="size-3.5" aria-hidden="true" />
-                          </button>
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-xs">
-                      Belum ada jam tutup tambahan. Seluruh jam di luar istirahat/pesanan tersedia
-                      untuk booking sesuai durasi layanan.
-                    </p>
-                  )}
                 </div>
+
+                {/* Jam Istirahat Tambahan */}
+                {extraBreakOpen || blockedSlots.length > 0 ? (
+                  <div className="border-border space-y-2.5 border-t pt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="jam_tutup_tambahan_mulai">Jam Istirahat Tambahan</Label>
+                      {blockedSlots.length > 0 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setValue('jam_slot_terblokir', [], { shouldDirty: true })
+                            setExtraBreakOpen(false)
+                          }}
+                          className="text-xs"
+                        >
+                          Hapus Semua
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setExtraBreakOpen(false)}
+                          className="text-xs"
+                        >
+                          Tutup
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <div className="flex-1 space-y-1">
+                        <Label htmlFor="jam_tutup_tambahan_mulai" className="text-xs">
+                          Dari Jam
+                        </Label>
+                        <Input
+                          id="jam_tutup_tambahan_mulai"
+                          type="time"
+                          value={blockStartInput}
+                          onChange={(e) => {
+                            setBlockStartInput(e.target.value)
+                            if (blockInputError) setBlockInputError(null)
+                          }}
+                          className="min-h-11"
+                        />
+                      </div>
+                      <div className="flex-1 space-y-1">
+                        <Label htmlFor="jam_tutup_tambahan_selesai" className="text-xs">
+                          Sampai Jam
+                        </Label>
+                        <Input
+                          id="jam_tutup_tambahan_selesai"
+                          type="time"
+                          value={blockEndInput}
+                          onChange={(e) => {
+                            setBlockEndInput(e.target.value)
+                            if (blockInputError) setBlockInputError(null)
+                          }}
+                          className="min-h-11"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleAddBlockedWindow}
+                        className="min-h-11 shrink-0 gap-1.5"
+                      >
+                        <PlusIcon className="size-4" aria-hidden="true" />
+                        Tambah
+                      </Button>
+                    </div>
+
+                    {blockInputError ? (
+                      <p className="text-destructive text-xs">{blockInputError}</p>
+                    ) : null}
+
+                    {blockedSlots.length > 0 ? (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {blockedSlots.map((entry) => (
+                          <Badge
+                            key={entry}
+                            variant="secondary"
+                            className="gap-1.5 py-1.5 pr-1.5 pl-3 font-mono text-xs tabular-nums"
+                          >
+                            <span>{formatBlockedTimeRange(entry)}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveBlockedWindow(entry)}
+                              aria-label={`Hapus jam istirahat ${entry}`}
+                              className="hover:bg-muted-foreground/20 inline-flex size-6 items-center justify-center rounded-full"
+                            >
+                              <XIcon className="size-3.5" aria-hidden="true" />
+                            </button>
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
 
@@ -756,9 +736,6 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
             <Card>
               <CardHeader>
                 <CardTitle>Hari Libur</CardTitle>
-                <CardDescription>
-                  Pilih hari libur rutin mingguan dan tanggal libur khusus (mis. hari raya/cuti).
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
                 <div className="space-y-2">
@@ -847,29 +824,20 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                         </Badge>
                       ))}
                     </div>
-                  ) : (
-                    <p className="text-muted-foreground text-xs">
-                      Belum ada tanggal libur khusus yang ditambahkan.
-                    </p>
-                  )}
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
 
-            {/* Pilihan Staf (OD-01) */}
+            {/* Pilihan Staf */}
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      Pilihan Staf
-                      <Badge variant="outline">Segera hadir</Badge>
-                    </CardTitle>
-                    <CardDescription className="mt-1">
-                      Izinkan pelanggan memilih kapster/staf tertentu saat booking.
-                    </CardDescription>
-                  </div>
-                  <Switch aria-label="Pilih staf (Segera hadir)" checked={false} disabled />
+                  <CardTitle className="flex items-center gap-2">
+                    Pilihan Staf
+                    <Badge variant="outline">Segera hadir</Badge>
+                  </CardTitle>
+                  <Switch aria-label="Pilih staf" checked={false} disabled />
                 </div>
               </CardHeader>
             </Card>
