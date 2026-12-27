@@ -1,17 +1,19 @@
 import { AlertCircleIcon, Loader2Icon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { getFriendlyErrorMessage, verifyGoogleOAuthState } from '@/api'
 import { BrandLogo } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { AuthContext } from '@/features/auth'
 import { useCustomerAuth } from './CustomerAuthContext'
 
 export function GoogleCallbackPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { loginWithGoogle } = useCustomerAuth()
+  const adminAuth = useContext(AuthContext)
   const oauthError = searchParams.get('error')
   const code = searchParams.get('code')
   const incomingState = searchParams.get('state')
@@ -33,22 +35,26 @@ export function GoogleCallbackPage() {
   const triggeredRef = useRef(false)
 
   useEffect(() => {
-    if (syncError || !code || triggeredRef.current) return
+    if (syncError || !code || triggeredRef.current || adminAuth?.isLoading) return
     triggeredRef.current = true
 
-    void loginWithGoogle(code)
-      .then((customer) => {
-        if (customer.needs_profile_completion || customer.is_new_user || !customer.telepon.trim()) {
-          toast.success('Akun Google terhubung! Lengkapi data diri Anda terlebih dahulu.')
-        } else {
-          toast.success(`Masuk dengan Google berhasil. Halo, ${customer.nama}!`)
-        }
-        void navigate('/', { replace: true })
-      })
-      .catch((error) => {
-        setAsyncErrorMsg(getFriendlyErrorMessage(error))
-      })
-  }, [code, loginWithGoogle, navigate, syncError])
+    const runOAuthLogin = async () => {
+      if (adminAuth?.isAuthenticated) {
+        await adminAuth.logout()
+      }
+      const customer = await loginWithGoogle(code)
+      if (customer.needs_profile_completion || customer.is_new_user || !customer.telepon.trim()) {
+        toast.success('Akun Google terhubung! Lengkapi data diri Anda terlebih dahulu.')
+      } else {
+        toast.success(`Masuk dengan Google berhasil. Halo, ${customer.nama}!`)
+      }
+      void navigate('/', { replace: true })
+    }
+
+    void runOAuthLogin().catch((error) => {
+      setAsyncErrorMsg(getFriendlyErrorMessage(error))
+    })
+  }, [adminAuth, code, loginWithGoogle, navigate, syncError])
 
   return (
     <div className="bg-background text-foreground flex min-h-svh items-center justify-center px-4">

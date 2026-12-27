@@ -3,7 +3,7 @@ import { useContext, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getFriendlyErrorMessage, isApiError, loginAdmin } from '@/api'
-import { BrandLogo } from '@/components/shared'
+import { BrandLogo, SessionSwitchDialog } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -15,13 +15,31 @@ import { GoogleSignInButton } from './GoogleSignInButton'
 export function CustomerLoginPage() {
   const navigate = useNavigate()
   const adminAuth = useContext(AuthContext)
-  const { login, isLoading: isCustomerLoading } = useCustomerAuth()
+  const {
+    customer,
+    login,
+    logout: logoutCustomerSession,
+    isLoading: isCustomerLoading,
+  } = useCustomerAuth()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isOwnerSubmitting, setIsOwnerSubmitting] = useState(false)
+  const [isLoggingOutAdmin, setIsLoggingOutAdmin] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const isLoading = isCustomerLoading || isOwnerSubmitting
+  const activeAdminUser = adminAuth?.isAuthenticated ? adminAuth.user : null
+
+  const handleConfirmLogoutAdmin = async () => {
+    if (!adminAuth) return
+    setIsLoggingOutAdmin(true)
+    try {
+      await adminAuth.logout()
+      toast.info('Sesi admin telah keluar. Silakan masuk sebagai pelanggan.')
+    } finally {
+      setIsLoggingOutAdmin(false)
+    }
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -50,6 +68,9 @@ export function CustomerLoginPage() {
       if (canTryOwnerLogin) {
         setIsOwnerSubmitting(true)
         try {
+          if (customer) {
+            await logoutCustomerSession()
+          }
           const ownerRes = adminAuth
             ? await adminAuth.login({ email: trimmedIdentifier, password })
             : await loginAdmin({ email: trimmedIdentifier, password })
@@ -183,6 +204,22 @@ export function CustomerLoginPage() {
           </CardContent>
         </Card>
       </div>
+
+      <SessionSwitchDialog
+        open={Boolean(activeAdminUser)}
+        activeRole="admin"
+        activeLabel={
+          activeAdminUser ? `${activeAdminUser.nama_usaha} (${activeAdminUser.email})` : ''
+        }
+        targetRoleLabel="Akun Pelanggan"
+        isPending={isLoggingOutAdmin}
+        onConfirmLogout={() => {
+          void handleConfirmLogoutAdmin()
+        }}
+        onStay={() => {
+          void navigate('/admin', { replace: true })
+        }}
+      />
     </div>
   )
 }

@@ -2,10 +2,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
 import { z } from 'zod'
 import { getFriendlyErrorMessage, isApiError } from '@/api'
-import { BrandLogo } from '@/components/shared'
+import { BrandLogo, SessionSwitchDialog } from '@/components/shared'
 import { Button } from '@/components/ui/button'
+import { useOptionalCustomerAuth } from '@/features/customerAuth'
 import { useAuth } from './AuthContext'
 import { sanitizeNextPath } from './redirect'
 
@@ -18,11 +20,14 @@ type LoginFormValues = z.infer<typeof loginSchema>
 
 export function LoginPage() {
   const { isAuthenticated, isLoading, login } = useAuth()
+  const customerAuth = useOptionalCustomerAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isLoggingOutCustomer, setIsLoggingOutCustomer] = useState(false)
 
   const nextPath = sanitizeNextPath(searchParams.get('next'))
+  const activeCustomer = !isAuthenticated ? (customerAuth?.customer ?? null) : null
 
   const {
     register,
@@ -38,6 +43,17 @@ export function LoginPage() {
 
   if (!isLoading && isAuthenticated) {
     return <Navigate to={nextPath} replace />
+  }
+
+  const handleConfirmLogoutCustomer = async () => {
+    if (!customerAuth) return
+    setIsLoggingOutCustomer(true)
+    try {
+      await customerAuth.logout()
+      toast.info('Akun pelanggan telah keluar. Silakan masuk sebagai admin.')
+    } finally {
+      setIsLoggingOutCustomer(false)
+    }
   }
 
   const onSubmit = async (values: LoginFormValues) => {
@@ -128,6 +144,20 @@ export function LoginPage() {
           </Button>
         </form>
       </div>
+
+      <SessionSwitchDialog
+        open={Boolean(activeCustomer)}
+        activeRole="customer"
+        activeLabel={activeCustomer ? `${activeCustomer.nama} (${activeCustomer.email})` : ''}
+        targetRoleLabel="Dashboard Admin"
+        isPending={isLoggingOutCustomer}
+        onConfirmLogout={() => {
+          void handleConfirmLogoutCustomer()
+        }}
+        onStay={() => {
+          void navigate('/', { replace: true })
+        }}
+      />
     </main>
   )
 }
