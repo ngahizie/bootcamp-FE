@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarIcon, ClipboardListIcon, StoreIcon } from 'lucide-react'
 import { Link } from 'react-router'
-import { getCustomerBookings, getFriendlyErrorMessage, queryKeys } from '@/api'
+import { getCustomerBookings, getFriendlyErrorMessage, isApiError, queryKeys } from '@/api'
 import { EmptyState, ErrorState, LoadingSkeleton, StatusBadge } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { getCancelReasonLabel } from '@/lib/bookingMode'
@@ -51,7 +51,8 @@ export function CustomerActivitySection({
     queryFn: getCustomerBookings,
   })
 
-  const bookings = bookingsQuery.data ?? []
+  const bookings = Array.isArray(bookingsQuery.data) ? bookingsQuery.data : []
+  const isUnauthorized = isApiError(bookingsQuery.error) && bookingsQuery.error.status === 401
 
   return (
     <section aria-labelledby="aktivitas-heading" className="mx-auto max-w-2xl space-y-4">
@@ -69,6 +70,20 @@ export function CustomerActivitySection({
 
       {bookingsQuery.isLoading ? (
         <LoadingSkeleton variant="list" count={3} label="Memuat aktivitas antrean..." />
+      ) : isUnauthorized ? (
+        <EmptyState
+          icon={<ClipboardListIcon className="size-5" aria-hidden="true" />}
+          title="Sesi masuk Anda telah berakhir"
+          description="Silakan masuk kembali untuk melihat riwayat aktivitas antrean Anda."
+          action={
+            <Button
+              asChild
+              className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 rounded-full px-6"
+            >
+              <Link to="/login">Masuk</Link>
+            </Button>
+          }
+        />
       ) : bookingsQuery.isError ? (
         <ErrorState
           title="Gagal memuat aktivitas antrean"

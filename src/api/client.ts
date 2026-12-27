@@ -120,7 +120,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     if (
       response.status === 401 &&
       !path.startsWith('/auth/login') &&
-      !path.startsWith('/auth/me')
+      !path.startsWith('/auth/me') &&
+      !path.startsWith('/public/customers/')
     ) {
       unauthorizedHandler?.()
     }
