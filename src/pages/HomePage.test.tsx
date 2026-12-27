@@ -3,13 +3,16 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { MemoryRouter, useLocation } from 'react-router'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { toast } from 'sonner'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Toaster } from '@/components/ui/sonner'
 import {
   UMKM_DIRECTORY,
   calculateDistanceKm,
   filterAndSortUmkm,
   formatDistanceKm,
 } from '@/data/umkmDirectory'
+import { CustomerAuthProvider } from '@/features/customerAuth'
 import { resetDb } from '@/mocks/db'
 import { setMockDelayEnabled } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
@@ -32,6 +35,26 @@ function renderHome() {
       <MemoryRouter initialEntries={['/']}>
         <HomePage />
         <LocationDisplay />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function renderHomeWithAuth() {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/']}>
+        <CustomerAuthProvider>
+          <HomePage />
+          <LocationDisplay />
+          <Toaster position="top-center" richColors />
+        </CustomerAuthProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -76,9 +99,12 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     setMockDelayEnabled(false)
     resetDb()
     window.localStorage.clear()
+    toast.dismiss()
+    vi.restoreAllMocks()
   })
 
   afterEach(() => {
+    toast.dismiss()
     server.resetHandlers()
   })
 
@@ -353,6 +379,138 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     expect(screen.getByText('081298765432')).toBeInTheDocument()
     expect(screen.getByText('Bandung')).toBeInTheDocument()
+  })
+
+  it('menampilkan error 400 dari BE dan menjaga dialog onboarding tetap terbuka tanpa toast sukses', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-google-1',
+        nama: 'Andi Pratama',
+        email: 'andi.pratama@gmail.com',
+        telepon: '',
+        provider: 'google',
+        is_new_user: true,
+        needs_profile_completion: true,
+      }),
+    )
+
+    let rejectRequest = true
+    server.use(
+      http.patch('*/api/v1/public/customers/me', () => {
+        if (rejectRequest) {
+          return HttpResponse.json(
+            {
+              success: false,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Nomor telepon tidak valid',
+                details: { telepon: 'Harus diawali 08 atau 628' },
+              },
+            },
+            { status: 400 },
+          )
+        }
+        return HttpResponse.json({
+          success: true,
+          data: {
+            customer: {
+              id: 'cust-google-1',
+              nama: 'Andi Pratama',
+              email: 'andi.pratama@gmail.com',
+              telepon: '6281298765432',
+              kota: 'Jakarta',
+              provider: 'google',
+              needs_profile_completion: false,
+            },
+          },
+        })
+      }),
+    )
+
+    const errorSpy = vi.spyOn(toast, 'error')
+    const successSpy = vi.spyOn(toast, 'success')
+    const user = userEvent.setup()
+    renderHomeWithAuth()
+
+    expect(screen.getByRole('heading', { name: /lengkapi data akun google/i })).toBeInTheDocument()
+
+    const phoneInput = screen.getByLabelText(/nomor telepon \/ whatsapp/i)
+    await user.type(phoneInput, '07123456789')
+    await user.type(screen.getByLabelText(/kota \/ area domisili/i), 'Jakarta')
+    await user.click(screen.getByRole('button', { name: /simpan & lanjutkan/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nomor telepon tidak valid')
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Nomor telepon tidak valid'))
+    expect(successSpy).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: /lengkapi data akun google/i })).toBeInTheDocument()
+    expect(phoneInput).toHaveValue('07123456789')
+
+    rejectRequest = false
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '081298765432')
+    await user.click(screen.getByRole('button', { name: /simpan & lanjutkan/i }))
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('heading', { name: /lengkapi data akun google/i }),
+      ).not.toBeInTheDocument()
+    })
+    await user.click(screen.getByRole('button', { name: /^akun$/i }))
+    expect(screen.getByText('6281298765432')).toBeInTheDocument()
+    expect(screen.getByText('Jakarta')).toBeInTheDocument()
+  })
+
+  it('menampilkan error 403 saat Ubah Profil ditolak BE dan tetap mempertahankan isian pengguna', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-demo-1',
+        nama: 'Budi Santoso',
+        email: 'budi@example.com',
+        telepon: '6281234567890',
+        kota: 'Bandung',
+        provider: 'local',
+      }),
+    )
+
+    server.use(
+      http.patch('*/api/v1/public/customers/me', () => {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'FORBIDDEN',
+              message: 'Origin permintaan tidak diizinkan oleh server',
+            },
+          },
+          { status: 403 },
+        )
+      }),
+    )
+
+    const errorSpy = vi.spyOn(toast, 'error')
+    const successSpy = vi.spyOn(toast, 'success')
+    const user = userEvent.setup()
+    renderHomeWithAuth()
+
+    await user.click(screen.getByRole('button', { name: /^akun$/i }))
+    await user.click(screen.getByRole('button', { name: /ubah profil/i }))
+
+    const phoneInput = screen.getByLabelText(/nomor telepon \/ whatsapp/i)
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '089999888877')
+    await user.click(screen.getByRole('button', { name: /simpan profil/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Origin permintaan tidak diizinkan oleh server',
+    )
+    expect(errorSpy).toHaveBeenCalledWith('Origin permintaan tidak diizinkan oleh server')
+    expect(successSpy).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: /perbarui profil pelanggan/i })).toBeInTheDocument()
+    expect(phoneInput).toHaveValue('089999888877')
   })
 
   it('menampilkan kartu UMKM berwarna abu-abu dengan tombol Tutup saat toko tutup/libur', async () => {

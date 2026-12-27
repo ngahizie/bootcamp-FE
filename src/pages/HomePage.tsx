@@ -22,7 +22,7 @@ import {
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { getFriendlyErrorMessage } from '@/api'
+import { getFriendlyErrorMessage, isApiError } from '@/api'
 import { BrandLogo, EmptyState, ErrorState, LoadingSkeleton } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import {
@@ -100,6 +100,20 @@ const CATEGORY_LABEL_MAP: Record<string, string> = {
 }
 
 const DIRECTORY_META_BY_SLUG = new Map(UMKM_DIRECTORY.map((item) => [item.slug, item]))
+function formatProfileUpdateError(error: unknown): string {
+  const base = getFriendlyErrorMessage(error)
+  if (!isApiError(error) || !error.details) {
+    return base
+  }
+  const detailMessages = Object.values(error.details)
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    .filter((msg) => !base.toLowerCase().includes(msg.trim().toLowerCase()))
+  if (detailMessages.length === 0) {
+    return base
+  }
+  return `${base} (${detailMessages.join('; ')})`
+}
+
 function getInitials(nama: string): string {
   const parts = nama.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return 'P'
@@ -159,6 +173,8 @@ export function HomePage() {
   const [loginTelepon, setLoginTelepon] = useState('')
   const [loginKota, setLoginKota] = useState('')
   const [profileEdited, setProfileEdited] = useState(false)
+  const [profileErrorMsg, setProfileErrorMsg] = useState<string | null>(null)
+  const [isSavingProfile, setIsSavingProfile] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<UmkmCategoryFilter>('all')
   const [sortBy, setSortBy] = useState<UmkmSortOption>('nearest')
@@ -179,6 +195,7 @@ export function HomePage() {
     setLoginTelepon(customerUser?.telepon ?? '')
     setLoginKota(customerUser?.kota ?? '')
     setProfileEdited(true)
+    setProfileErrorMsg(null)
     setLoginModalOpen(true)
   }
 
@@ -186,6 +203,7 @@ export function HomePage() {
     setLoginModalOpen(open)
     if (!open) {
       setProfileEdited(false)
+      setProfileErrorMsg(null)
       if (needsOnboarding) {
         setDismissedOnboarding(true)
       }
@@ -194,26 +212,37 @@ export function HomePage() {
 
   const handleCustomerLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    setProfileErrorMsg(null)
+
     const nama = effectiveNama.trim()
     const email = effectiveEmail.trim()
     const telepon = effectiveTelepon.trim()
     const kota = effectiveKota.trim() || undefined
     if (!nama || !email || !telepon) {
-      toast.error('Nama, email, dan nomor telepon wajib diisi.')
+      const msg = 'Nama, email, dan nomor telepon wajib diisi.'
+      setProfileErrorMsg(msg)
+      toast.error(msg)
       return
     }
     if (customerAuth && customerUser) {
+      setIsSavingProfile(true)
       try {
         await customerAuth.updateProfile({ nama, email, telepon, kota })
         setLoginModalOpen(false)
         setDismissedOnboarding(false)
         setProfileEdited(false)
+        setProfileErrorMsg(null)
         toast.success(
           needsOnboarding ? 'Data akun berhasil dilengkapi!' : 'Profil pelanggan diperbarui.',
         )
         return
-      } catch {
-        // Fallback ke sesi lokal jika API belum tersedia
+      } catch (error) {
+        const msg = formatProfileUpdateError(error)
+        setProfileErrorMsg(msg)
+        toast.error(msg)
+        return
+      } finally {
+        setIsSavingProfile(false)
       }
     }
     const profile: CustomerProfile = {
@@ -231,6 +260,7 @@ export function HomePage() {
     setLoginModalOpen(false)
     setDismissedOnboarding(false)
     setProfileEdited(false)
+    setProfileErrorMsg(null)
     toast.success(needsOnboarding ? 'Data akun berhasil dilengkapi!' : `Selamat datang, ${nama}!`)
   }
 
@@ -1077,7 +1107,17 @@ export function HomePage() {
               void handleCustomerLogin(event)
             }}
             className="space-y-4"
+            noValidate
           >
+            {profileErrorMsg ? (
+              <div
+                role="alert"
+                className="bg-destructive/10 text-destructive border-destructive/20 rounded-xl border px-3 py-2 text-xs font-medium"
+              >
+                {profileErrorMsg}
+              </div>
+            ) : null}
+
             <div className="space-y-1.5">
               <label htmlFor="customer-login-nama" className="text-foreground text-xs font-medium">
                 Nama Lengkap
@@ -1175,9 +1215,16 @@ export function HomePage() {
 
             <Button
               type="submit"
+              disabled={isSavingProfile}
               className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 w-full rounded-full font-semibold"
             >
-              {needsOnboarding ? 'Simpan & Lanjutkan' : customerUser ? 'Simpan Profil' : 'Masuk'}
+              {isSavingProfile
+                ? 'Menyimpan...'
+                : needsOnboarding
+                  ? 'Simpan & Lanjutkan'
+                  : customerUser
+                    ? 'Simpan Profil'
+                    : 'Masuk'}
             </Button>
           </form>
         </DialogContent>
