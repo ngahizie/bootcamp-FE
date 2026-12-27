@@ -22,7 +22,8 @@ import {
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { EmptyState } from '@/components/shared'
+import { getFriendlyErrorMessage } from '@/api'
+import { BrandLogo, EmptyState, ErrorState, LoadingSkeleton } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -35,7 +36,6 @@ import { Input } from '@/components/ui/input'
 import {
   UMKM_CATEGORIES,
   UMKM_DIRECTORY,
-  filterAndSortUmkm,
   formatDistanceKm,
   type Coordinates,
   type UmkmCategoryFilter,
@@ -47,6 +47,7 @@ import {
   saveCustomerSession,
   useOptionalCustomerAuth,
 } from '@/features/customerAuth'
+import { usePublicBusinessesQuery } from '@/features/public'
 import { CustomerActivitySection } from '@/features/public/CustomerActivitySection'
 import { formatDurasi, formatRupiah, formatTanggal } from '@/lib/format'
 import { normalizeWa } from '@/lib/phone'
@@ -83,6 +84,22 @@ const BOOKING_STATUS_CLASS: Readonly<Record<string, string>> = {
   selesai: 'bg-muted text-muted-foreground',
   batal: 'bg-destructive/10 text-destructive',
 }
+
+const DEFAULT_BANDUNG_COORDS: Coordinates = {
+  lat: -6.935,
+  lng: 107.622,
+}
+
+const DEFAULT_FALLBACK_IMAGE =
+  'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=600&q=80'
+
+const CATEGORY_LABEL_MAP: Record<string, string> = {
+  'fashion-style': 'Fashion / Style',
+  health: 'Health',
+  'restaurant-cafe': 'Restaurant / Cafe',
+}
+
+const DIRECTORY_META_BY_SLUG = new Map(UMKM_DIRECTORY.map((item) => [item.slug, item]))
 function getInitials(nama: string): string {
   const parts = nama.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return 'P'
@@ -227,29 +244,42 @@ export function HomePage() {
     toast.info('Anda telah keluar dari akun pelanggan.')
   }
 
-  const filteredUmkm = useMemo(
-    () =>
-      filterAndSortUmkm(UMKM_DIRECTORY, {
-        query: searchQuery,
-        category: selectedCategory,
-        sortBy,
-        userCoords,
-      }),
-    [searchQuery, selectedCategory, sortBy, userCoords],
+  const effectiveCoords = userCoords ?? DEFAULT_BANDUNG_COORDS
+  const directoryParams = useMemo(
+    () => ({
+      q: searchQuery.trim() || undefined,
+      category: selectedCategory === 'all' ? undefined : selectedCategory,
+      sort: (sortBy === 'rating' ? 'rating' : 'nearest') as 'nearest' | 'rating',
+      lat: effectiveCoords.lat,
+      lng: effectiveCoords.lng,
+    }),
+    [searchQuery, selectedCategory, sortBy, effectiveCoords.lat, effectiveCoords.lng],
   )
 
+  const directoryQuery = usePublicBusinessesQuery(directoryParams)
+  const summaryQuery = usePublicBusinessesQuery({ sort: 'rating' })
+
+  const businesses = useMemo(() => directoryQuery.data?.businesses ?? [], [directoryQuery.data])
+
   const categoryCounts = useMemo(() => {
+    const source = summaryQuery.data?.businesses ?? businesses
     const counts: Record<UmkmCategoryFilter, number> = {
-      all: UMKM_DIRECTORY.length,
+      all: source.length,
       'fashion-style': 0,
       health: 0,
       'restaurant-cafe': 0,
     }
-    for (const item of UMKM_DIRECTORY) {
-      counts[item.category] += 1
+    for (const item of source) {
+      if (
+        item.category === 'fashion-style' ||
+        item.category === 'health' ||
+        item.category === 'restaurant-cafe'
+      ) {
+        counts[item.category] += 1
+      }
     }
     return counts
-  }, [])
+  }, [summaryQuery.data, businesses])
 
   const hasActiveFilters = searchQuery.trim().length > 0 || selectedCategory !== 'all'
 
@@ -305,9 +335,7 @@ export function HomePage() {
       <header className="border-border bg-card border-b">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5">
-            <span className="bg-brand-accent text-brand-accent-foreground flex size-9 items-center justify-center rounded-xl text-sm font-extrabold tracking-tight shadow-xs">
-              S
-            </span>
+            <BrandLogo size="sm" />
             <div className="leading-tight">
               <span className="text-brand-accent block text-lg font-extrabold tracking-tight">
                 SIRAM
@@ -521,7 +549,17 @@ export function HomePage() {
               </div>
 
               {/* Daftar Card UMKM ala GrabFood (Horizontal Thumbnail + Verified Check + Badge Hijau) */}
-              {filteredUmkm.length === 0 ? (
+              {directoryQuery.isPending ? (
+                <LoadingSkeleton variant="card" count={6} label="Memuat daftar UMKM..." />
+              ) : directoryQuery.isError ? (
+                <ErrorState
+                  title="Gagal memuat daftar UMKM"
+                  message={getFriendlyErrorMessage(directoryQuery.error)}
+                  onRetry={() => {
+                    void directoryQuery.refetch()
+                  }}
+                />
+              ) : businesses.length === 0 ? (
                 <EmptyState
                   icon={<StoreIcon className="size-6" aria-hidden="true" />}
                   title="Tidak ada UMKM yang cocok"
@@ -539,17 +577,30 @@ export function HomePage() {
                 />
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {filteredUmkm.map((umkm) => {
+                  {businesses.map((umkm) => {
+                    const meta = DIRECTORY_META_BY_SLUG.get(umkm.slug)
                     const liveBusiness = storedBusinesses[umkm.slug]
                     const availability = liveBusiness
                       ? evaluateStoreAvailability(liveBusiness)
                       : null
                     const isClosed = Boolean(availability?.isClosedToday)
                     const displayName = liveBusiness?.nama_usaha || umkm.nama_usaha
-                    const displayImage = liveBusiness?.foto_utama || umkm.imageUrl
-                    const displayBadge = isClosed
+                    const imageUrl =
+                      liveBusiness?.foto_utama ||
+                      umkm.image_url ||
+                      meta?.imageUrl ||
+                      DEFAULT_FALLBACK_IMAGE
+                    const categoryLabel =
+                      (umkm.category ? CATEGORY_LABEL_MAP[umkm.category] : undefined) ??
+                      meta?.categoryLabel ??
+                      'UMKM Jasa'
+                    const subtitleDetail = meta?.highlights[0] ?? umkm.area ?? umkm.alamat
+                    const accentBadge = isClosed
                       ? (availability?.badgeLabel ?? 'Tutup')
-                      : umkm.accentBadge
+                      : (meta?.accentBadge ?? umkm.area ?? 'Terverifikasi')
+                    const estimatedDurationMin = meta?.estimatedDurationMin ?? 30
+                    const distanceKm = umkm.distance_km ?? meta?.defaultDistanceKm ?? null
+                    const startingPrice = umkm.starting_price ?? meta?.startingPrice ?? null
 
                     return (
                       <article
@@ -571,7 +622,7 @@ export function HomePage() {
                           className="bg-muted relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28"
                         >
                           <img
-                            src={displayImage}
+                            src={imageUrl}
                             alt=""
                             loading="lazy"
                             className={cn(
@@ -587,7 +638,7 @@ export function HomePage() {
                                 : 'bg-brand-accent text-brand-accent-foreground',
                             )}
                           >
-                            {displayBadge}
+                            {accentBadge}
                           </span>
                           {!isClosed ? (
                             <span
@@ -614,7 +665,7 @@ export function HomePage() {
                               {displayName}
                             </Link>
                             <p className="text-muted-foreground line-clamp-1 text-xs">
-                              {umkm.categoryLabel} • {umkm.highlights[0]}
+                              {categoryLabel} • {subtitleDetail}
                             </p>
 
                             {/* Rating • Durasi • Jarak persis seperti GrabFood */}
@@ -633,11 +684,13 @@ export function HomePage() {
                               </span>
                               <span className="inline-flex items-center gap-1">
                                 <ClockIcon className="size-3 shrink-0" aria-hidden="true" />
-                                {formatDurasi(umkm.estimatedDurationMin)}
+                                {formatDurasi(estimatedDurationMin)}
                               </span>
-                              <span data-testid={`distance-${umkm.slug}`}>
-                                • {formatDistanceKm(umkm.distanceKm)}
-                              </span>
+                              {distanceKm !== null ? (
+                                <span data-testid={`distance-${umkm.slug}`}>
+                                  • {formatDistanceKm(distanceKm)}
+                                </span>
+                              ) : null}
                             </div>
                           </div>
 
@@ -649,9 +702,11 @@ export function HomePage() {
                                 isClosed ? 'text-muted-foreground' : 'text-brand-accent',
                               )}
                             >
-                              {umkm.startingPrice === 0
-                                ? 'Gratis'
-                                : `Mulai ${formatRupiah(umkm.startingPrice)}`}
+                              {startingPrice === null
+                                ? 'Lihat layanan'
+                                : startingPrice === 0
+                                  ? 'Gratis'
+                                  : `Mulai ${formatRupiah(startingPrice)}`}
                             </span>
                             <div className="flex shrink-0 items-center gap-1.5">
                               {isClosed ? (

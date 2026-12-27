@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -24,6 +24,7 @@ function renderHome() {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
+      mutations: { retry: false },
     },
   })
   return render(
@@ -66,7 +67,7 @@ describe('umkmDirectory helpers', () => {
   })
 })
 
-describe('HomePage (Dashboard Pembeli)', () => {
+describe('HomePage (Dashboard Pembeli + API Publik)', () => {
   beforeAll(() => {
     server.listen()
   })
@@ -82,57 +83,117 @@ describe('HomePage (Dashboard Pembeli)', () => {
   })
 
   afterAll(() => {
+    setMockDelayEnabled(true)
     server.close()
   })
-  it('menampilkan searchbar, filter kategori & jarak, serta kartu UMKM urut terdekat', () => {
+
+  it('menampilkan loading skeleton lalu daftar UMKM dari API terurut terdekat', async () => {
     renderHome()
 
+    expect(screen.getByRole('status', { name: /memuat daftar umkm/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /reservasi & antrean umkm/i })).toBeInTheDocument()
     expect(screen.getByRole('searchbox', { name: /cari umkm/i })).toBeInTheDocument()
 
-    // Semua kartu UMKM tampil dan default terurut terdekat
-    const cards = screen.getAllByTestId(/^umkm-card-/)
+    const cards = await screen.findAllByTestId(/^umkm-card-/)
     expect(cards.length).toBe(UMKM_DIRECTORY.length)
     expect(cards[0]).toHaveAttribute('data-testid', 'umkm-card-pangkas-rapi-studio')
-    expect(cards[1]).toHaveAttribute('data-testid', 'umkm-card-kopi-teduh-roastery')
   })
 
-  it('memfilter kartu UMKM saat memilih kategori, batas jarak, dan mengetik di searchbar', async () => {
+  it('memfilter kartu UMKM via API saat memilih kategori, urutan rating, dan mengetik di searchbar', async () => {
     const user = userEvent.setup()
     renderHome()
 
+    await screen.findByTestId('umkm-card-pangkas-rapi-studio')
+
     // Filter kategori Health
     await user.click(screen.getByRole('button', { name: /health/i }))
-    expect(screen.getByTestId('umkm-card-klinik-senyum-sehat')).toBeInTheDocument()
+    expect(await screen.findByTestId('umkm-card-klinik-senyum-sehat')).toBeInTheDocument()
     expect(screen.getByTestId('umkm-card-klinik-fisioterapi-prima')).toBeInTheDocument()
-    expect(screen.queryByTestId('umkm-card-pangkas-rapi-studio')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByTestId('umkm-card-pangkas-rapi-studio')).not.toBeInTheDocument()
+    })
 
     // Filter kategori Restaurant & Cafe
     await user.click(screen.getByRole('button', { name: /resto & cafe/i }))
-    expect(screen.getByTestId('umkm-card-kopi-teduh-roastery')).toBeInTheDocument()
+    expect(await screen.findByTestId('umkm-card-kopi-teduh-roastery')).toBeInTheDocument()
     expect(screen.getByTestId('umkm-card-saung-sunda-asri')).toBeInTheDocument()
-    expect(screen.queryByTestId('umkm-card-klinik-senyum-sehat')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByTestId('umkm-card-klinik-senyum-sehat')).not.toBeInTheDocument()
+    })
 
     // Reset filter lalu uji urutan Rating Tertinggi dan searchbar
     await user.click(screen.getByRole('button', { name: /reset filter/i }))
     await user.click(screen.getByRole('button', { name: /rating tertinggi/i }))
-    expect(screen.queryByRole('button', { name: /harga termurah/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /semua jarak/i })).not.toBeInTheDocument()
 
     const searchInput = screen.getByRole('searchbox', { name: /cari umkm/i })
     await user.type(searchInput, 'salon')
 
-    expect(screen.getByTestId('umkm-card-salon-cantik-ayu')).toBeInTheDocument()
-    expect(screen.queryByTestId('umkm-card-pangkas-rapi-studio')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('umkm-card-salon-cantik-ayu')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByTestId('umkm-card-pangkas-rapi-studio')).not.toBeInTheDocument()
+    })
 
     // Pencarian tanpa hasil menampilkan empty state
     await user.clear(searchInput)
     await user.type(searchInput, 'tidak-ada-usaha-ini')
-    expect(screen.getByText(/tidak ada umkm yang cocok/i)).toBeInTheDocument()
+    expect(await screen.findByText(/tidak ada umkm yang cocok/i)).toBeInTheDocument()
+  })
+
+  it('menampilkan error state saat API gagal dan pulih ketika klik Coba lagi', async () => {
+    const user = userEvent.setup()
+    let failRequest = true
+
+    server.use(
+      http.get('*/api/v1/public/businesses', () => {
+        if (failRequest) {
+          return HttpResponse.json(
+            {
+              success: false,
+              error: {
+                code: 'INTERNAL_ERROR',
+                message: 'Server direktori sedang gangguan',
+              },
+            },
+            { status: 500 },
+          )
+        }
+        return HttpResponse.json({
+          success: true,
+          data: {
+            businesses: [
+              {
+                id: 'b-1',
+                slug: 'pangkas-rapi-studio',
+                nama_usaha: 'Pangkas Rapi Studio',
+                deskripsi: 'Barbershop lokal',
+                alamat: 'Jl. Buah Batu No. 128, Bandung',
+                area: 'Buah Batu',
+                category: 'fashion-style',
+                rating: 4.9,
+                starting_price: 25000,
+                image_url: null,
+                lat: -6.9425,
+                lng: 107.6285,
+                distance_km: 1.1,
+              },
+            ],
+            total: 1,
+          },
+        })
+      }),
+    )
+
+    renderHome()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server direktori sedang gangguan')
+
+    failRequest = false
+    await user.click(screen.getByRole('button', { name: /coba lagi/i }))
+
+    expect(await screen.findByTestId('umkm-card-pangkas-rapi-studio')).toBeInTheDocument()
   })
 
   it('berpindah tab navigasi bawah (Home, Tiket, Aktivitas, Akun), login pelanggan, dan cek tiket', async () => {
-    window.localStorage.clear()
     const user = userEvent.setup()
     renderHome()
 
@@ -294,7 +355,7 @@ describe('HomePage (Dashboard Pembeli)', () => {
     expect(screen.getByText('Bandung')).toBeInTheDocument()
   })
 
-  it('menampilkan kartu UMKM berwarna abu-abu dengan tombol Tutup saat toko tutup/libur', () => {
+  it('menampilkan kartu UMKM berwarna abu-abu dengan tombol Tutup saat toko tutup/libur', async () => {
     window.localStorage.clear()
     window.localStorage.setItem(
       'bootcamp_mock_db_v2',
@@ -325,7 +386,7 @@ describe('HomePage (Dashboard Pembeli)', () => {
 
     renderHome()
 
-    const barberCard = screen.getByTestId('umkm-card-pangkas-rapi-studio')
+    const barberCard = await screen.findByTestId('umkm-card-pangkas-rapi-studio')
     expect(barberCard).toHaveAttribute('data-store-closed', 'true')
     expect(within(barberCard).getByRole('button', { name: /^tutup$/i })).toBeDisabled()
   })

@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { getFriendlyErrorMessage, isApiError } from '@/api'
+import { BrandLogo } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { useAuth } from './AuthContext'
 import { sanitizeNextPath } from './redirect'
@@ -66,11 +67,14 @@ export function LoginPage() {
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center px-4 py-8">
       <div className="border-border bg-card rounded-xl border p-6 shadow-xs">
-        <div className="mb-6">
-          <h1 className="text-xl font-bold tracking-tight">Masuk Dashboard Admin</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Kelola antrean harian, tamu walk-in, layanan, dan jam operasional usaha Anda.
-          </p>
+        <div className="mb-6 flex items-start gap-3">
+          <BrandLogo size="md" />
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight">Masuk Dashboard Admin</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Kelola antrean harian, tamu walk-in, layanan, dan jam operasional usaha Anda.
+            </p>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">

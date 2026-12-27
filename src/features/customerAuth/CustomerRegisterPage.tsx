@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getFriendlyErrorMessage } from '@/api'
+import { BrandLogo } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -64,9 +65,7 @@ export function CustomerRegisterPage() {
       <div className="w-full max-w-md">
         <Card className="border-border rounded-3xl shadow-xs">
           <CardHeader className="space-y-1.5 text-center">
-            <div className="bg-brand-accent text-brand-accent-foreground mx-auto mb-1 flex size-11 items-center justify-center rounded-2xl text-base font-extrabold shadow-xs">
-              S
-            </div>
+            <BrandLogo size="md" className="mx-auto mb-1" />
             <CardTitle className="text-xl font-bold tracking-tight">Daftar Akun SIRAM</CardTitle>
             <CardDescription className="text-xs sm:text-sm">
               Buat akun pelanggan untuk menyimpan profil, riwayat tiket, dan antrean UMKM.

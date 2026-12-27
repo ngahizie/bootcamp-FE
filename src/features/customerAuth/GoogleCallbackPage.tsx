@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { getFriendlyErrorMessage, verifyGoogleOAuthState } from '@/api'
+import { BrandLogo } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useCustomerAuth } from './CustomerAuthContext'
@@ -52,7 +53,8 @@ export function GoogleCallbackPage() {
   return (
     <div className="bg-background text-foreground flex min-h-svh items-center justify-center px-4">
       <Card className="border-border w-full max-w-sm rounded-3xl text-center shadow-xs">
-        <CardHeader>
+        <CardHeader className="space-y-2">
+          <BrandLogo size="md" className="mx-auto" />
           <CardTitle className="text-lg font-bold">
             {errorMsg ? 'Gagal Masuk dengan Google' : 'Menghubungkan Akun Google...'}
           </CardTitle>

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { ClipboardListIcon, LogOutIcon, ScissorsIcon, SettingsIcon, StoreIcon } from 'lucide-react'
+import { ClipboardListIcon, LogOutIcon, ScissorsIcon, SettingsIcon } from 'lucide-react'
+import { BrandLogo } from '@/components/shared'
 
 import { cn } from '@/lib/utils'
 
@@ -48,9 +49,7 @@ export function AdminLayout({
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="bg-brand-accent text-brand-accent-foreground flex size-11 shrink-0 items-center justify-center rounded-2xl shadow-xs">
-                <StoreIcon className="size-5" aria-hidden="true" />
-              </div>
+              <BrandLogo size="md" />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="bg-brand-accent/10 text-brand-accent rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase">
