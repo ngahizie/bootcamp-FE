@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  ArmchairIcon,
   CalendarIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -14,6 +15,7 @@ import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
   getAdminBusiness,
+  getAdminServices,
   getFriendlyErrorMessage,
   isApiError,
   queryKeys,
@@ -29,6 +31,7 @@ import { EmptyState, ErrorState, LoadingSkeleton, PageHeader } from '@/component
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { isTableCapacityBusiness } from '@/lib/bookingMode'
 import { formatTanggal } from '@/lib/format'
 import { evaluateStoreAvailability } from '@/lib/storeOperational'
 import { getTodayWIB, isValidDateString } from '@/lib/time'
@@ -116,9 +119,17 @@ export function AdminDashboardPage({
 
   const resolvedBusinessSlug = propBusinessSlug || businessQuery.data?.slug || ''
   const resolvedBusinessName = businessQuery.data?.nama_usaha || propBusinessName || 'Usaha Kami'
+  const isTableCapacity = isTableCapacityBusiness(businessQuery.data)
 
   const bookingsQuery = useAdminBookingsQuery(selectedDate, statusFilter)
+  const allDateBookingsQuery = useAdminBookingsQuery(selectedDate, 'all')
   const todayBookingsQuery = useAdminBookingsQuery(todayWib, 'all')
+  const adminServicesQuery = useQuery({
+    queryKey: queryKeys.adminServices,
+    queryFn: getAdminServices,
+    enabled: isTableCapacity,
+    staleTime: 60_000,
+  })
   const statusMutation = useUpdateBookingStatusMutation()
 
   const storeStatusMutation = useMutation({
@@ -153,12 +164,31 @@ export function AdminDashboardPage({
 
   const summary = bookingsQuery.data?.summary ?? EMPTY_SUMMARY
   const bookings = bookingsQuery.data?.bookings ?? []
+  const allDateBookings = allDateBookingsQuery.data?.bookings ?? []
   const isToday = selectedDate === todayWib
   const todaySummary = isToday ? summary : (todayBookingsQuery.data?.summary ?? EMPTY_SUMMARY)
   const activeTodayCount = todaySummary.menunggu + todaySummary.sedang_dilayani
   const availability = businessQuery.data
     ? evaluateStoreAvailability(businessQuery.data, todayWib)
     : null
+  const tableSummaries = isTableCapacity
+    ? (adminServicesQuery.data ?? [])
+        .filter((service) => service.is_active && typeof service.total_tables === 'number')
+        .map((service) => {
+          const total = service.total_tables ?? 0
+          const occupied = allDateBookings.filter(
+            (item) =>
+              item.service.id === service.id &&
+              (item.status === 'menunggu' || item.status === 'sedang_dilayani'),
+          ).length
+          return {
+            id: service.id,
+            nama_layanan: service.nama_layanan,
+            total,
+            available: Math.max(0, total - occupied),
+          }
+        })
+    : []
 
   const handleDateInputChange = (value: string) => {
     if (isValidDateString(value)) {
@@ -179,9 +209,17 @@ export function AdminDashboardPage({
       })
 
       if (nextStatus === 'sedang_dilayani') {
-        toast.success(`Mulai melayani ${booking.nama_pelanggan}.`)
+        toast.success(
+          isTableCapacity
+            ? `${booking.nama_pelanggan} berhasil check-in.`
+            : `Mulai melayani ${booking.nama_pelanggan}.`,
+        )
       } else if (nextStatus === 'selesai') {
-        toast.success(`Antrean ${booking.nama_pelanggan} selesai dilayani.`)
+        toast.success(
+          isTableCapacity
+            ? `${booking.nama_pelanggan} selesai makan. Meja kembali tersedia.`
+            : `Antrean ${booking.nama_pelanggan} selesai dilayani.`,
+        )
       } else {
         toast.success(`Antrean ${booking.nama_pelanggan} dibatalkan dan slot dibuka kembali.`)
       }
@@ -383,6 +421,39 @@ export function AdminDashboardPage({
         ) : null}
       </div>
 
+      {/* Ringkasan ketersediaan meja (khusus resto/cafe) */}
+      {isTableCapacity && tableSummaries.length > 0 ? (
+        <section
+          aria-label="Ketersediaan meja"
+          className="bg-card border-border space-y-2.5 rounded-2xl border p-4 shadow-2xs"
+        >
+          <div className="flex items-center gap-2">
+            <ArmchairIcon className="text-muted-foreground size-4" aria-hidden="true" />
+            <h2 className="text-foreground text-sm font-semibold">Ketersediaan Meja</h2>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {tableSummaries.map((item) => (
+              <div
+                key={item.id}
+                className="border-border/80 bg-muted/30 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+              >
+                <span className="text-foreground truncate font-medium">{item.nama_layanan}</span>
+                <span
+                  className={cn(
+                    'shrink-0 font-semibold tabular-nums',
+                    item.available > 0
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-rose-700 dark:text-rose-400',
+                  )}
+                >
+                  {item.available > 0 ? `Tersisa ${item.available} / ${item.total}` : 'Penuh'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {/* Kartu ringkasan summary */}
       <BookingSummaryCards summary={summary} />
 
@@ -477,6 +548,7 @@ export function AdminDashboardPage({
               <BookingQueueCard
                 key={booking.id}
                 booking={booking}
+                isTableCapacity={isTableCapacity}
                 isMutating={mutatingId === booking.id}
                 onTransition={(item, nextStatus) => {
                   void handleTransition(item, nextStatus)

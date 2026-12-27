@@ -1,24 +1,33 @@
 import {
+  AlertTriangleIcon,
   CheckCircle2Icon,
   ClockIcon,
   LayoutGridIcon,
   PlayIcon,
   StickyNoteIcon,
+  TimerIcon,
   UserIcon,
+  UsersIcon,
   XCircleIcon,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import type { AdminBooking, UpdateBookingStatusRequest } from '@/api'
 import { PriceTag, StatusBadge } from '@/components/shared'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  formatCountdownMMSS,
+  getCancelReasonLabel,
+  getRemainingSecondsUntil,
+} from '@/lib/bookingMode'
 import { formatDurasi } from '@/lib/format'
 import { canTransition, isTerminalStatus } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 export interface BookingQueueCardProps {
   booking: AdminBooking
+  isTableCapacity?: boolean
   isMutating?: boolean
   onTransition: (booking: AdminBooking, nextStatus: UpdateBookingStatusRequest['status']) => void
   onRequestCancel: (booking: AdminBooking) => void
@@ -30,6 +39,7 @@ export interface BookingQueueCardProps {
 
 export function BookingQueueCard({
   booking,
+  isTableCapacity: isTableCapacityProp = false,
   isMutating = false,
   onTransition,
   onRequestCancel,
@@ -39,6 +49,27 @@ export function BookingQueueCard({
   const canFinish = canTransition(booking.status, 'selesai')
   const canCancel = canTransition(booking.status, 'batal')
   const isTerminal = isTerminalStatus(booking.status)
+  const isTableCapacity = isTableCapacityProp || booking.booking_mode === 'table_capacity'
+
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    if (booking.status !== 'menunggu' || !booking.expires_at) {
+      return
+    }
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 1_000)
+    return () => {
+      window.clearInterval(interval)
+    }
+  }, [booking.status, booking.expires_at])
+
+  const remainingSeconds =
+    booking.status === 'menunggu' && booking.expires_at
+      ? getRemainingSecondsUntil(booking.expires_at, nowMs)
+      : null
+  const cancelReasonText =
+    booking.status === 'batal' ? getCancelReasonLabel(booking.cancel_reason) : null
 
   return (
     <Card
@@ -51,7 +82,9 @@ export function BookingQueueCard({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-foreground inline-flex items-center gap-1.5 font-mono text-sm font-bold tabular-nums">
               <ClockIcon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-              {booking.jam_mulai} – {booking.jam_selesai}
+              {isTableCapacity
+                ? `Tiba ${booking.jam_mulai} WIB`
+                : `${booking.jam_mulai} – ${booking.jam_selesai}`}
             </span>
             <span className="text-muted-foreground font-mono text-xs font-medium">
               #{booking.kode_booking}
@@ -84,10 +117,36 @@ export function BookingQueueCard({
             <span className="inline-flex items-center gap-1.5">
               <LayoutGridIcon className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{booking.service.nama_layanan}</span>
-              <span className="text-xs">({formatDurasi(booking.service.durasi_menit)})</span>
+              {!isTableCapacity ? (
+                <span className="text-xs">({formatDurasi(booking.service.durasi_menit)})</span>
+              ) : null}
             </span>
+            {typeof booking.jumlah_tamu === 'number' && booking.jumlah_tamu > 0 ? (
+              <span className="inline-flex items-center gap-1 text-xs font-medium">
+                <UsersIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                {booking.jumlah_tamu} tamu
+              </span>
+            ) : null}
             <PriceTag amount={booking.service.harga} className="text-sm" />
           </div>
+
+          {remainingSeconds !== null ? (
+            <p className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+              <TimerIcon className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {remainingSeconds > 0
+                  ? `Batas check-in: ${formatCountdownMMSS(remainingSeconds)}`
+                  : 'Batas check-in 5 menit habis'}
+              </span>
+            </p>
+          ) : null}
+
+          {cancelReasonText ? (
+            <p className="flex items-start gap-1.5 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+              <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span>{cancelReasonText}</span>
+            </p>
+          ) : null}
 
           {booking.catatan ? (
             <p className="text-muted-foreground bg-muted/40 flex items-start gap-1.5 rounded-lg px-2.5 py-2 text-xs leading-relaxed">
@@ -109,7 +168,7 @@ export function BookingQueueCard({
                 className="min-h-11 flex-1 gap-1.5 bg-blue-600 text-white hover:bg-blue-700 sm:flex-none"
               >
                 <PlayIcon className="size-4" aria-hidden="true" />
-                Mulai Layani
+                {isTableCapacity ? 'Check-in / Pelanggan Tiba' : 'Mulai Layani'}
               </Button>
             ) : null}
 
@@ -122,7 +181,7 @@ export function BookingQueueCard({
                 className="min-h-11 flex-1 gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 sm:flex-none"
               >
                 <CheckCircle2Icon className="size-4" aria-hidden="true" />
-                Selesai
+                {isTableCapacity ? 'Selesai Makan' : 'Selesai'}
               </Button>
             ) : null}
 

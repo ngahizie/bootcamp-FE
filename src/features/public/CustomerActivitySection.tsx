@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { getCustomerBookings, getFriendlyErrorMessage, queryKeys } from '@/api'
 import { EmptyState, ErrorState, LoadingSkeleton, StatusBadge } from '@/components/shared'
 import { Button } from '@/components/ui/button'
+import { getCancelReasonLabel } from '@/lib/bookingMode'
 import { formatTanggal } from '@/lib/format'
 import { getNowTimeWIB, getTodayWIB } from '@/lib/time'
 
@@ -17,9 +18,11 @@ function formatActivitySchedule(
   tanggal?: string,
   jamMulai?: string,
   jamSelesai?: string,
+  isTableCapacity?: boolean,
 ): string {
   if (tanggal && jamMulai) {
-    const timeRange = jamSelesai ? `${jamMulai}–${jamSelesai} WIB` : `${jamMulai} WIB`
+    const timeRange =
+      !isTableCapacity && jamSelesai ? `${jamMulai}–${jamSelesai} WIB` : `${jamMulai} WIB`
     try {
       return `${formatTanggal(tanggal)} • ${timeRange}`
     } catch {
@@ -110,7 +113,12 @@ export function CustomerActivitySection({
                   />
                   <span className="truncate">{booking.nama_usaha}</span>
                 </p>
-                <p className="text-muted-foreground truncate text-xs">{booking.nama_layanan}</p>
+                <p className="text-muted-foreground truncate text-xs">
+                  {booking.nama_layanan}
+                  {typeof booking.jumlah_tamu === 'number' && booking.jumlah_tamu > 0
+                    ? ` · ${booking.jumlah_tamu} tamu`
+                    : ''}
+                </p>
                 <p className="text-muted-foreground inline-flex items-center gap-1.5 text-xs tabular-nums">
                   <CalendarIcon className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>
@@ -119,9 +127,15 @@ export function CustomerActivitySection({
                       booking.tanggal,
                       booking.jam_mulai,
                       booking.jam_selesai,
+                      booking.booking_mode === 'table_capacity',
                     )}
                   </span>
                 </p>
+                {booking.status === 'batal' && booking.cancel_reason ? (
+                  <p className="text-xs font-medium text-rose-700 dark:text-rose-400">
+                    {getCancelReasonLabel(booking.cancel_reason)}
+                  </p>
+                ) : null}
               </div>
               <Button
                 asChild

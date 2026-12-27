@@ -7,6 +7,7 @@ export type BackendErrorCode =
   | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'SLOT_ALREADY_BOOKED'
+  | 'TABLES_FULL'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'RATE_LIMITED'
@@ -42,6 +43,10 @@ export type AdminBookingStatusFilter = 'all' | BookingStatus
 
 export type HolidayReason = 'weekly' | 'special' | null
 
+export type BookingMode = 'time_slot' | 'table_capacity'
+
+export type CancelReason = 'customer_cancel' | 'owner_cancel' | 'auto_expired_5m' | 'store_closed'
+
 export type StoreOperationalStatus = 'open' | 'closing_after_queue' | 'closed'
 
 export type StoreStatusAction =
@@ -67,6 +72,8 @@ export interface Business {
   tanggal_libur_khusus: string[]
   enable_staff_selection: boolean
   timezone: string
+  category?: string | null
+  booking_mode?: BookingMode
   foto_utama?: string | null
   galeri_foto?: string[]
   jam_slot_terblokir?: string[]
@@ -79,6 +86,9 @@ export interface Service {
   nama_layanan: string
   harga: number
   durasi_menit: number
+  total_tables?: number
+  max_guests?: number | null
+  available_tables?: number
 }
 
 export interface AdminService extends Service {
@@ -132,6 +142,10 @@ export interface SlotsResponse {
   holiday_reason: HolidayReason
   service_id: string
   durasi_menit: number
+  booking_mode?: BookingMode
+  total_tables?: number
+  available_tables?: number
+  max_guests?: number | null
   slots: Slot[]
 }
 
@@ -143,12 +157,17 @@ export interface CreateBookingRequest {
   nama_pelanggan: string
   no_wa: string
   catatan?: string | null
+  jumlah_tamu?: number
 }
 
 export interface CreateBookingResponse {
   kode_booking: string
   status: BookingStatus
   sumber: BookingSource
+  booking_mode?: BookingMode
+  jumlah_tamu?: number | null
+  expires_at?: string | null
+  cancel_reason?: CancelReason | null
   tanggal: string
   jam_mulai: string
   jam_selesai: string
@@ -169,6 +188,10 @@ export interface Ticket {
   kode_booking: string
   status: BookingStatus
   sumber: BookingSource
+  booking_mode?: BookingMode
+  jumlah_tamu?: number | null
+  expires_at?: string | null
+  cancel_reason?: CancelReason | null
   tanggal: string
   jam_mulai: string
   jam_selesai: string
@@ -186,6 +209,10 @@ export interface CustomerBookingItem {
   nama_usaha: string
   nama_layanan: string
   status: BookingStatus
+  booking_mode?: BookingMode
+  jumlah_tamu?: number | null
+  expires_at?: string | null
+  cancel_reason?: CancelReason | null
   waktu_mulai: string
   tanggal?: string
   jam_mulai?: string
@@ -241,6 +268,10 @@ export interface AdminBooking {
   catatan: string | null
   status: BookingStatus
   sumber: BookingSource
+  booking_mode?: BookingMode
+  jumlah_tamu?: number | null
+  expires_at?: string | null
+  cancel_reason?: CancelReason | null
   service: Service
   created_at: string
   updated_at: string
@@ -259,6 +290,7 @@ export interface CreateWalkInRequest {
   nama_pelanggan: string
   no_wa?: string
   catatan?: string | null
+  jumlah_tamu?: number
 }
 
 export interface UpdateBookingStatusRequest {
@@ -270,6 +302,8 @@ export interface CreateServiceRequest {
   harga: number
   durasi_menit: number
   is_active?: boolean
+  total_tables?: number
+  max_guests?: number | null
 }
 
 export interface UpdateServiceRequest {
@@ -277,6 +311,8 @@ export interface UpdateServiceRequest {
   harga: number
   durasi_menit: number
   is_active: boolean
+  total_tables?: number
+  max_guests?: number | null
 }
 
 export interface UpdateBusinessRequest {

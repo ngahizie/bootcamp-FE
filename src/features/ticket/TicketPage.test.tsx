@@ -175,4 +175,32 @@ describe('TicketPage (/ticket/:kode)', () => {
       expect(screen.getByText('Sedang Dilayani')).toBeInTheDocument()
     })
   })
+
+  it('menampilkan countdown 5 menit untuk tiket menunggu dengan expires_at dan alasan auto-cancel 5 menit', async () => {
+    const db = getDb()
+    const target = db.bookings.find((b) => b.kode_booking === 'INV-P6Q7R8')
+    expect(target).toBeDefined()
+    target!.expires_at = new Date(Date.now() + 4 * 60_000).toISOString()
+    saveDb(db)
+
+    renderTicketPage('INV-P6Q7R8')
+    expect(await screen.findByTestId('ticket-expiry-countdown')).toBeInTheDocument()
+    expect(screen.getByText(/Batas konfirmasi \/ check-in/i)).toBeInTheDocument()
+
+    // Simulasikan tiket otomatis dibatalkan setelah 5 menit
+    const db2 = getDb()
+    const target2 = db2.bookings.find((b) => b.kode_booking === 'INV-P6Q7R8')
+    target2!.status = 'batal'
+    target2!.cancel_reason = 'auto_expired_5m'
+    saveDb(db2)
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /perbarui status tiket/i }))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ticket-cancel-reason')).toHaveTextContent(
+        'Otomatis dibatalkan karena tidak hadir / belum dikonfirmasi dalam 5 menit',
+      )
+    })
+  })
 })

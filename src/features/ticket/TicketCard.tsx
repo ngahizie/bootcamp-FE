@@ -1,4 +1,5 @@
 import {
+  AlertTriangleIcon,
   CalendarIcon,
   CameraIcon,
   CheckIcon,
@@ -11,6 +12,7 @@ import {
   PhoneIcon,
   PrinterIcon,
   StickyNoteIcon,
+  TimerIcon,
   UserIcon,
   UsersIcon,
 } from 'lucide-react'
@@ -20,6 +22,11 @@ import type { Ticket } from '@/api'
 import { PriceTag, StatusBadge } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  formatCountdownMMSS,
+  getCancelReasonLabel,
+  getRemainingSecondsUntil,
+} from '@/lib/bookingMode'
 import { formatDurasi, formatTanggal } from '@/lib/format'
 import { isActiveStatus } from '@/lib/status'
 
@@ -54,18 +61,27 @@ async function copyToClipboard(text: string): Promise<boolean> {
 function getStatusHelperText(ticket: Ticket): string {
   switch (ticket.status) {
     case 'menunggu':
+      if (ticket.booking_mode === 'table_capacity') {
+        return 'Mohon check-in sebelum batas waktu 5 menit agar reservasi meja tidak dibatalkan otomatis.'
+      }
       return 'Mohon hadir 5–10 menit sebelum jadwal agar antrean berjalan lancar.'
     case 'sedang_dilayani':
-      return 'Giliran Anda sedang dilayani saat ini.'
+      return ticket.booking_mode === 'table_capacity'
+        ? 'Anda sudah check-in dan sedang menikmati layanan di meja.'
+        : 'Giliran Anda sedang dilayani saat ini.'
     case 'selesai':
       return 'Layanan telah selesai. Terima kasih sudah berkunjung!'
     case 'batal':
-      return 'Reservasi ini telah dibatalkan. Anda dapat memesan jadwal baru kapan saja.'
+      return (
+        getCancelReasonLabel(ticket.cancel_reason) ??
+        'Reservasi ini telah dibatalkan. Anda dapat memesan jadwal baru kapan saja.'
+      )
   }
 }
 
 export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
   const [copiedTarget, setCopiedTarget] = useState<'code' | 'link' | null>(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
   const resetTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -76,8 +92,27 @@ export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
     }
   }, [])
 
+  useEffect(() => {
+    if (ticket.status !== 'menunggu' || !ticket.expires_at) {
+      return
+    }
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 1_000)
+    return () => {
+      window.clearInterval(interval)
+    }
+  }, [ticket.status, ticket.expires_at])
+
   const displayCode = `#${ticket.kode_booking}`
   const isActive = isActiveStatus(ticket.status)
+  const isTableCapacity = ticket.booking_mode === 'table_capacity'
+  const remainingSeconds =
+    ticket.status === 'menunggu' && ticket.expires_at
+      ? getRemainingSecondsUntil(ticket.expires_at, nowMs)
+      : null
+  const cancelReasonText =
+    ticket.status === 'batal' ? getCancelReasonLabel(ticket.cancel_reason) : null
   const safeMapsUrl = isSafeHttpsUrl(ticket.business.link_gmaps) ? ticket.business.link_gmaps : null
   const shareUrl =
     ticketUrl ??
@@ -153,6 +188,32 @@ export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
         <p className="text-muted-foreground text-center text-xs leading-relaxed">
           {getStatusHelperText(ticket)}
         </p>
+
+        {remainingSeconds !== null ? (
+          <div
+            data-testid="ticket-expiry-countdown"
+            className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+          >
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <TimerIcon className="size-4 shrink-0" aria-hidden="true" />
+              {remainingSeconds > 0 ? 'Batas konfirmasi / check-in' : 'Waktu check-in telah habis'}
+            </span>
+            <span className="font-mono text-sm font-bold tabular-nums">
+              {formatCountdownMMSS(remainingSeconds)}
+            </span>
+          </div>
+        ) : null}
+
+        {cancelReasonText ? (
+          <div
+            role="status"
+            data-testid="ticket-cancel-reason"
+            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+          >
+            <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{cancelReasonText}</span>
+          </div>
+        ) : null}
       </div>
 
       {/* Garis pemisah putus-putus ala tiket digital */}
@@ -164,15 +225,27 @@ export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
           <div className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
             <dt className="text-muted-foreground flex items-center gap-2">
               <LayoutGridIcon className="size-4 shrink-0" aria-hidden="true" />
-              <span>Layanan</span>
+              <span>{isTableCapacity ? 'Meja / Area' : 'Layanan'}</span>
             </dt>
             <dd className="text-foreground text-right font-medium">
               <div>{ticket.service.nama_layanan}</div>
-              <div className="text-muted-foreground text-xs font-normal">
-                {formatDurasi(ticket.service.durasi_menit)}
-              </div>
+              {!isTableCapacity ? (
+                <div className="text-muted-foreground text-xs font-normal">
+                  {formatDurasi(ticket.service.durasi_menit)}
+                </div>
+              ) : null}
             </dd>
           </div>
+
+          {typeof ticket.jumlah_tamu === 'number' && ticket.jumlah_tamu > 0 ? (
+            <div className="flex items-start justify-between gap-3 py-2.5">
+              <dt className="text-muted-foreground flex items-center gap-2">
+                <UsersIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span>Jumlah Tamu</span>
+              </dt>
+              <dd className="text-foreground text-right font-medium">{ticket.jumlah_tamu} orang</dd>
+            </div>
+          ) : null}
 
           <div className="flex items-start justify-between gap-3 py-2.5">
             <dt className="text-muted-foreground flex items-center gap-2">
@@ -187,10 +260,12 @@ export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
           <div className="flex items-start justify-between gap-3 py-2.5">
             <dt className="text-muted-foreground flex items-center gap-2">
               <ClockIcon className="size-4 shrink-0" aria-hidden="true" />
-              <span>Jam</span>
+              <span>{isTableCapacity ? 'Jam Kedatangan' : 'Jam'}</span>
             </dt>
             <dd className="text-foreground text-right font-mono font-semibold tabular-nums">
-              {ticket.jam_mulai} – {ticket.jam_selesai} WIB
+              {isTableCapacity
+                ? `${ticket.jam_mulai} WIB`
+                : `${ticket.jam_mulai} – ${ticket.jam_selesai} WIB`}
             </dd>
           </div>
 

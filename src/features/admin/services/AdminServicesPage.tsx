@@ -1,13 +1,22 @@
-import { ClockIcon, LayoutGridIcon, PencilIcon, PlusIcon } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  ArmchairIcon,
+  ClockIcon,
+  LayoutGridIcon,
+  PencilIcon,
+  PlusIcon,
+  UsersIcon,
+} from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { getFriendlyErrorMessage } from '@/api'
+import { getAdminBusiness, getFriendlyErrorMessage, queryKeys } from '@/api'
 import type { AdminService } from '@/api/types'
 import { EmptyState, ErrorState, LoadingSkeleton, PageHeader, PriceTag } from '@/components/shared'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
+import { isTableCapacityBusiness } from '@/lib/bookingMode'
 import { formatDurasi } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { ServiceFormDialog } from './ServiceFormDialog'
@@ -20,10 +29,16 @@ import {
 } from './useAdminServices'
 
 export function AdminServicesPage() {
+  const businessQuery = useQuery({
+    queryKey: queryKeys.adminBusiness,
+    queryFn: getAdminBusiness,
+  })
   const servicesQuery = useAdminServicesQuery()
   const createMutation = useCreateServiceMutation()
   const updateMutation = useUpdateServiceMutation()
   const toggleMutation = useToggleServiceMutation()
+
+  const isTableCapacity = isTableCapacityBusiness(businessQuery.data)
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingService, setEditingService] = useState<AdminService | null>(null)
@@ -40,14 +55,26 @@ export function AdminServicesPage() {
   }
 
   const handleSubmitForm = async (values: ServiceFormValues) => {
+    const payload = {
+      nama_layanan: values.nama_layanan,
+      harga: values.harga,
+      durasi_menit: values.durasi_menit,
+      is_active: values.is_active,
+      ...(isTableCapacity
+        ? {
+            total_tables: values.total_tables ?? 1,
+            max_guests: values.max_guests ?? null,
+          }
+        : {}),
+    }
     if (editingService) {
       await updateMutation.mutateAsync({
         id: editingService.id,
-        payload: values,
+        payload,
       })
       toast.success('Layanan berhasil diperbarui.')
     } else {
-      await createMutation.mutateAsync(values)
+      await createMutation.mutateAsync(payload)
       toast.success('Layanan baru berhasil ditambahkan.')
     }
   }
@@ -149,10 +176,25 @@ export function AdminServicesPage() {
                         amount={service.harga}
                         className={service.is_active ? 'text-foreground' : 'text-muted-foreground'}
                       />
-                      <span className="inline-flex items-center gap-1">
-                        <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                        {formatDurasi(service.durasi_menit)}
-                      </span>
+                      {isTableCapacity && typeof service.total_tables === 'number' ? (
+                        <>
+                          <span className="inline-flex items-center gap-1">
+                            <ArmchairIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                            {service.total_tables} meja
+                          </span>
+                          {typeof service.max_guests === 'number' ? (
+                            <span className="inline-flex items-center gap-1">
+                              <UsersIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                              Maks. {service.max_guests} tamu
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                          {formatDurasi(service.durasi_menit)}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -194,6 +236,7 @@ export function AdminServicesPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         service={editingService}
+        isTableCapacity={isTableCapacity}
         isSubmitting={createMutation.isPending || updateMutation.isPending}
         onSubmitValues={handleSubmitForm}
       />

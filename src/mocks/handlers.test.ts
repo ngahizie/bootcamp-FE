@@ -15,7 +15,7 @@ import {
   toggleAdminService,
   updateBookingStatus,
 } from '@/api'
-import { DEMO_ACCOUNTS, getDb, resetDb } from './db'
+import { DEMO_ACCOUNTS, getDb, resetDb, saveDb } from './db'
 import { addDays, getNowWib, getWeekday } from './domain'
 import { setMockDelayEnabled } from './handlers'
 import { server } from './server'
@@ -391,5 +391,86 @@ describe('MSW Mock API Handlers', () => {
     const physioLogin = await loginAdmin(DEMO_ACCOUNTS.clinicPhysio)
     expect(physioLogin.user.email).toBe(DEMO_ACCOUNTS.clinicPhysio.email)
     expect(physioLogin.user.nama_usaha).toBe('Klinik Pratama & Fisioterapi Prima')
+  })
+
+  it('mendukung booking paralel berbasis kapasitas meja untuk resto/cafe hingga penuh (409 TABLES_FULL)', async () => {
+    const profile = await getBusinessBySlug('kopi-teduh-roastery')
+    expect(profile.business.booking_mode).toBe('table_capacity')
+    const tableService = profile.services[0]
+    expect(tableService.total_tables).toBeGreaterThan(0)
+
+    const openDate = getNextOpenDate(
+      profile.business.hari_libur_rutin,
+      profile.business.tanggal_libur_khusus,
+      2,
+    )
+
+    const initialSlots = await getAvailableSlots('kopi-teduh-roastery', tableService.id, openDate)
+    expect(initialSlots.booking_mode).toBe('table_capacity')
+    const remainingBefore = initialSlots.available_tables ?? 0
+    expect(remainingBefore).toBeGreaterThan(0)
+
+    // Pesan sebanyak sisa meja pada jam kedatangan yang sama (booking paralel)
+    for (let i = 0; i < remainingBefore; i++) {
+      const created = await createBooking({
+        business_slug: 'kopi-teduh-roastery',
+        service_id: tableService.id,
+        tanggal: openDate,
+        jam_mulai: '10:00',
+        jumlah_tamu: 2,
+        nama_pelanggan: `Tamu ${i + 1}`,
+        no_wa: `08127777000${i}`,
+      })
+      expect(created.booking_mode).toBe('table_capacity')
+      expect(created.jumlah_tamu).toBe(2)
+      expect(created.expires_at).toBeTruthy()
+    }
+
+    // Pemesanan berikutnya harus ditolak 409 TABLES_FULL
+    await expect(
+      createBooking({
+        business_slug: 'kopi-teduh-roastery',
+        service_id: tableService.id,
+        tanggal: openDate,
+        jam_mulai: '10:00',
+        jumlah_tamu: 2,
+        nama_pelanggan: 'Tamu Terakhir',
+        no_wa: '081277779999',
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'TABLES_FULL',
+    })
+  })
+
+  it('membatalkan booking menunggu secara otomatis jika melewati expires_at (5 menit)', async () => {
+    const profile = await getBusinessBySlug('kopi-teduh-roastery')
+    const tableService = profile.services[0]
+    const openDate = getNextOpenDate(
+      profile.business.hari_libur_rutin,
+      profile.business.tanggal_libur_khusus,
+      3,
+    )
+
+    const created = await createBooking({
+      business_slug: 'kopi-teduh-roastery',
+      service_id: tableService.id,
+      tanggal: openDate,
+      jam_mulai: '11:00',
+      jumlah_tamu: 2,
+      nama_pelanggan: 'Tamu Telat',
+      no_wa: '081288881111',
+    })
+
+    // Simulasikan waktu expires_at sudah lewat
+    const db = getDb()
+    const target = db.bookings.find((b) => b.kode_booking === created.kode_booking)
+    expect(target).toBeDefined()
+    target!.expires_at = new Date(Date.now() - 60_000).toISOString()
+    saveDb(db)
+
+    const ticket = await getTicketByCode(created.kode_booking)
+    expect(ticket.status).toBe('batal')
+    expect(ticket.cancel_reason).toBe('auto_expired_5m')
   })
 })
