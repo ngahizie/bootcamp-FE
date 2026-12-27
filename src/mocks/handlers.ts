@@ -5,6 +5,7 @@ import type {
   BackendErrorCode,
   BookingStatus,
   Business,
+  CustomerBookingItem,
   DailySummary,
   Service,
   StoreOperationalStatus,
@@ -1443,6 +1444,37 @@ export const handlers = [
     await maybeDelay()
     saveMockCustomerSession(null)
     return ok({ message: 'Berhasil keluar' })
+  }),
+
+  // GET /api/v1/public/customers/bookings — Riwayat aktivitas antrean pelanggan (FE-34 / BE-28)
+  http.get('*/api/v1/public/customers/bookings', async () => {
+    await maybeDelay()
+    const db = getDb()
+    const items: CustomerBookingItem[] = db.bookings
+      .slice()
+      .sort((a, b) => {
+        const keyA = `${a.tanggal}T${a.jam_mulai}`
+        const keyB = `${b.tanggal}T${b.jam_mulai}`
+        if (keyA !== keyB) return keyB.localeCompare(keyA)
+        return b.created_at.localeCompare(a.created_at)
+      })
+      .map((booking) => {
+        const business = db.businesses.find((item) => item.id === booking.business_id)
+        const service = db.services.find((item) => item.id === booking.service_id)
+        return {
+          id: booking.id,
+          kode_booking: booking.kode_booking,
+          nama_usaha: business?.nama_usaha ?? 'Usaha UMKM',
+          nama_layanan: service?.nama_layanan ?? 'Layanan',
+          status: booking.status,
+          waktu_mulai: `${booking.tanggal}T${booking.jam_mulai}:00+07:00`,
+          tanggal: booking.tanggal,
+          jam_mulai: booking.jam_mulai,
+          jam_selesai: booking.jam_selesai,
+        }
+      })
+
+    return ok(items)
   }),
 ]
 

@@ -42,15 +42,16 @@ import {
   type UmkmSortOption,
 } from '@/data/umkmDirectory'
 import type { CustomerProfile } from '@/api'
-import { formatDurasi, formatRupiah, formatTanggal } from '@/lib/format'
-import { normalizeWa } from '@/lib/phone'
-import { evaluateStoreAvailability, readStoredBusinessesMap } from '@/lib/storeOperational'
-import { cn } from '@/lib/utils'
 import {
   readCustomerSession,
   saveCustomerSession,
   useOptionalCustomerAuth,
 } from '@/features/customerAuth'
+import { CustomerActivitySection } from '@/features/public/CustomerActivitySection'
+import { formatDurasi, formatRupiah, formatTanggal } from '@/lib/format'
+import { normalizeWa } from '@/lib/phone'
+import { evaluateStoreAvailability, readStoredBusinessesMap } from '@/lib/storeOperational'
+import { cn } from '@/lib/utils'
 
 type CustomerTab = 'home' | 'tiket' | 'aktivitas' | 'akun'
 
@@ -82,14 +83,12 @@ const BOOKING_STATUS_CLASS: Readonly<Record<string, string>> = {
   selesai: 'bg-muted text-muted-foreground',
   batal: 'bg-destructive/10 text-destructive',
 }
-
 function getInitials(nama: string): string {
   const parts = nama.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return 'P'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
-
 function readLocalBookings(customer: CustomerProfile | null): LocalBookingItem[] {
   if (typeof window === 'undefined' || !customer) return []
   try {
@@ -125,7 +124,6 @@ function readLocalBookings(customer: CustomerProfile | null): LocalBookingItem[]
     return []
   }
 }
-
 export function HomePage() {
   const navigate = useNavigate()
   const customerAuth = useOptionalCustomerAuth()
@@ -152,7 +150,6 @@ export function HomePage() {
   const [ticketCodeInput, setTicketCodeInput] = useState('')
   const localBookings = useMemo(() => readLocalBookings(customerUser), [customerUser])
   const storedBusinesses = useMemo(() => readStoredBusinessesMap(), [])
-
   const isProfileDialogOpen = loginModalOpen || (needsOnboarding && !dismissedOnboarding)
   const effectiveNama = profileEdited ? loginNama : (customerUser?.nama ?? '')
   const effectiveEmail = profileEdited ? loginEmail : (customerUser?.email ?? '')
@@ -834,57 +831,10 @@ export function HomePage() {
               </Button>
             </section>
           ) : (
-            <section aria-labelledby="aktivitas-heading" className="mx-auto max-w-2xl space-y-4">
-              <div>
-                <h1
-                  id="aktivitas-heading"
-                  className="text-foreground text-lg font-bold tracking-tight sm:text-xl"
-                >
-                  Aktivitas Antrean
-                </h1>
-                <p className="text-muted-foreground mt-0.5 text-xs sm:text-sm">
-                  Riwayat reservasi dan antrean aktif untuk {customerUser.nama}.
-                </p>
-              </div>
-
-              {localBookings.length === 0 ? (
-                <EmptyState
-                  icon={<ClipboardListIcon className="size-5" aria-hidden="true" />}
-                  title="Belum ada aktivitas reservasi"
-                  description="Pilih UMKM favorit Anda di tab Home untuk membuat reservasi pertama."
-                  action={
-                    <Button
-                      type="button"
-                      onClick={() => setActiveTab('home')}
-                      className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 rounded-full"
-                    >
-                      Jelajahi UMKM
-                    </Button>
-                  }
-                />
-              ) : (
-                <div className="space-y-3">
-                  {localBookings.map((booking) => (
-                    <article
-                      key={booking.id}
-                      className="bg-card border-border flex items-center justify-between gap-3 rounded-2xl border p-4 shadow-2xs"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <p className="text-foreground font-mono text-sm font-bold">
-                          #{booking.kode_booking}
-                        </p>
-                        <p className="text-muted-foreground truncate text-xs">
-                          {booking.nama_pelanggan ?? 'Pelanggan'} • {booking.status ?? 'TERJADWAL'}
-                        </p>
-                      </div>
-                      <Button asChild size="sm" variant="outline" className="shrink-0 rounded-full">
-                        <Link to={`/ticket/${booking.kode_booking}`}>Lihat Tiket</Link>
-                      </Button>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
+            <CustomerActivitySection
+              customerName={customerUser.nama}
+              onExploreUmkm={() => setActiveTab('home')}
+            />
           )
         ) : null}
 
@@ -1009,6 +959,30 @@ export function HomePage() {
                     {locating ? 'Mendeteksi...' : 'Perbarui'}
                   </Button>
                 </div>
+              </div>
+
+              <div className="bg-card border-border flex flex-col gap-3 rounded-2xl border p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="bg-brand-accent/10 text-brand-accent flex size-10 shrink-0 items-center justify-center rounded-xl">
+                    <StoreIcon className="size-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-foreground text-sm font-semibold">
+                      Kelola Usaha (Pemilik / Admin)
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      Pindah ke halaman admin untuk mengatur antrean, layanan, dan jadwal usaha.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 shrink-0 rounded-full text-xs font-semibold"
+                >
+                  <Link to="/admin">Buka Dashboard Admin</Link>
+                </Button>
               </div>
 
               <Button
