@@ -382,4 +382,14 @@ describe('MSW Mock API Handlers', () => {
     expect(slot0930).toEqual({ jam_mulai: '09:30', jam_selesai: '09:43' })
     expect(nextSlots.slots.some((s) => s.jam_mulai >= '12:00' && s.jam_mulai < '13:00')).toBe(false)
   })
+
+  it('memungkinkan pemilik usaha kategori kesehatan login ke dashboard usaha masing-masing', async () => {
+    const dentalLogin = await loginAdmin(DEMO_ACCOUNTS.clinicDental)
+    expect(dentalLogin.user.email).toBe(DEMO_ACCOUNTS.clinicDental.email)
+    expect(dentalLogin.user.nama_usaha).toBe('Klinik Gigi Senyum Sehat')
+
+    const physioLogin = await loginAdmin(DEMO_ACCOUNTS.clinicPhysio)
+    expect(physioLogin.user.email).toBe(DEMO_ACCOUNTS.clinicPhysio.email)
+    expect(physioLogin.user.nama_usaha).toBe('Klinik Pratama & Fisioterapi Prima')
+  })
 })

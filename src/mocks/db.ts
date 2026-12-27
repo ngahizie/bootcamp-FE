@@ -69,10 +69,14 @@ const SRV_SALON_OLD = '22222222-bbbb-4222-8222-000000000004'
 
 const USER_BARBER_ID = '99999999-1111-4999-8999-000000000001'
 const USER_SALON_ID = '99999999-2222-4999-8999-000000000002'
+const USER_CLINIC_DENTAL_ID = '99999999-3333-4999-8999-000000000003'
+const USER_CLINIC_PHYSIO_ID = '99999999-5555-4999-8999-000000000005'
 
 export const DEMO_ACCOUNTS = {
   barber: { email: 'owner@pangkasrapi.test', password: 'demo12345' },
   salon: { email: 'owner@saloncantik.test', password: 'demo12345' },
+  clinicDental: { email: 'owner@senyumsehat.test', password: 'demo12345' },
+  clinicPhysio: { email: 'owner@fisioprima.test', password: 'demo12345' },
 } as const
 
 function pickNonHolidayOffset(
@@ -549,6 +553,38 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       created_at: seededAt,
       updated_at: seededAt,
     },
+    {
+      id: '33333333-3333-4333-8333-000000000001',
+      business_id: BIZ_CLINIC_DENTAL_ID,
+      service_id: '33333333-cccc-4333-8333-000000000001',
+      kode_booking: 'INV-H1J2K3',
+      nama_pelanggan: 'Dewi Lestari',
+      no_wa: '6281199887766',
+      catatan: 'Kontrol karang gigi rutin',
+      tanggal: today,
+      jam_mulai: '09:00',
+      jam_selesai: '09:45',
+      status: 'menunggu',
+      sumber: 'online',
+      created_at: seededAt,
+      updated_at: seededAt,
+    },
+    {
+      id: '35555555-5555-4555-8555-000000000001',
+      business_id: BIZ_CLINIC_PHYSIO_ID,
+      service_id: '55555555-eeee-4555-8555-000000000001',
+      kode_booking: 'INV-M4N5P6',
+      nama_pelanggan: 'Agus Setiawan',
+      no_wa: '6281277665544',
+      catatan: 'Konsultasi nyeri bahu',
+      tanggal: today,
+      jam_mulai: '10:00',
+      jam_selesai: '10:30',
+      status: 'menunggu',
+      sumber: 'online',
+      created_at: seededAt,
+      updated_at: seededAt,
+    },
   ]
 
   const users: MockUser[] = [
@@ -563,6 +599,18 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       business_id: BIZ_SALON_ID,
       email: DEMO_ACCOUNTS.salon.email,
       password: DEMO_ACCOUNTS.salon.password,
+    },
+    {
+      id: USER_CLINIC_DENTAL_ID,
+      business_id: BIZ_CLINIC_DENTAL_ID,
+      email: DEMO_ACCOUNTS.clinicDental.email,
+      password: DEMO_ACCOUNTS.clinicDental.password,
+    },
+    {
+      id: USER_CLINIC_PHYSIO_ID,
+      business_id: BIZ_CLINIC_PHYSIO_ID,
+      email: DEMO_ACCOUNTS.clinicPhysio.email,
+      password: DEMO_ACCOUNTS.clinicPhysio.password,
     },
   ]
 
@@ -585,6 +633,32 @@ function canUseLocalStorage(): boolean {
   }
 }
 
+function mergeMissingSeeds(stored: MockDatabase): MockDatabase {
+  const seed = createSeedDatabase()
+  const businessIds = new Set(stored.businesses.map((b) => b.id))
+  const serviceIds = new Set(stored.services.map((s) => s.id))
+  const userIds = new Set(stored.users.map((u) => u.id))
+  const userEmails = new Set(stored.users.map((u) => u.email.toLowerCase()))
+
+  const missingBusinesses = seed.businesses.filter((b) => !businessIds.has(b.id))
+  const missingServices = seed.services.filter((s) => !serviceIds.has(s.id))
+  const missingUsers = seed.users.filter(
+    (u) => !userIds.has(u.id) && !userEmails.has(u.email.toLowerCase()),
+  )
+
+  if (missingBusinesses.length === 0 && missingServices.length === 0 && missingUsers.length === 0) {
+    return stored
+  }
+
+  return {
+    businesses: [...stored.businesses, ...missingBusinesses],
+    services: [...stored.services, ...missingServices],
+    bookings: stored.bookings,
+    users: [...stored.users, ...missingUsers],
+    session: stored.session,
+  }
+}
+
 function loadFromStorage(): MockDatabase | null {
   if (!canUseLocalStorage()) {
     return null
@@ -601,13 +675,13 @@ function loadFromStorage(): MockDatabase | null {
       Array.isArray(parsed.bookings) &&
       Array.isArray(parsed.users)
     ) {
-      return {
+      return mergeMissingSeeds({
         businesses: parsed.businesses,
         services: parsed.services,
         bookings: parsed.bookings,
         users: parsed.users,
         session: parsed.session ?? null,
-      }
+      })
     }
     return null
   } catch {
