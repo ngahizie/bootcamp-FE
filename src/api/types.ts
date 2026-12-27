@@ -45,7 +45,7 @@ export type HolidayReason = 'weekly' | 'special' | null
 
 export type BookingMode = 'time_slot' | 'table_capacity'
 
-export type CancelReason = 'customer_cancel' | 'owner_cancel' | 'auto_expired_5m' | 'store_closed'
+export type CancelReason = 'customer_cancel' | 'owner_cancel' | 'auto_expired_15m' | 'store_closed'
 
 export type StoreOperationalStatus = 'open' | 'closing_after_queue' | 'closed'
 

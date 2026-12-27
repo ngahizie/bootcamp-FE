@@ -1,9 +1,9 @@
 import type { BookingMode, CancelReason } from '@/api/types'
 
-export const AUTO_EXPIRE_MS = 5 * 60_000
+export const AUTO_EXPIRE_MS = 15 * 60_000
 
 export const AUTO_EXPIRE_REASON_TEXT =
-  'Otomatis dibatalkan karena tidak hadir / belum dikonfirmasi dalam 5 menit'
+  'Otomatis dibatalkan karena tidak hadir / belum dikonfirmasi dalam 15 menit'
 
 export function isTableCapacityBusiness(business?: {
   category?: string | null
@@ -17,7 +17,7 @@ export function isTableCapacityBusiness(business?: {
 
 export function getCancelReasonLabel(reason?: CancelReason | null): string | null {
   switch (reason) {
-    case 'auto_expired_5m':
+    case 'auto_expired_15m':
       return AUTO_EXPIRE_REASON_TEXT
     case 'store_closed':
       return 'Dibatalkan karena toko tutup'

@@ -443,7 +443,7 @@ describe('MSW Mock API Handlers', () => {
     })
   })
 
-  it('membatalkan booking menunggu secara otomatis jika melewati expires_at (5 menit)', async () => {
+  it('membatalkan booking menunggu secara otomatis jika melewati expires_at (15 menit)', async () => {
     const profile = await getBusinessBySlug('kopi-teduh-roastery')
     const tableService = profile.services[0]
     const openDate = getNextOpenDate(
@@ -471,6 +471,6 @@ describe('MSW Mock API Handlers', () => {
 
     const ticket = await getTicketByCode(created.kode_booking)
     expect(ticket.status).toBe('batal')
-    expect(ticket.cancel_reason).toBe('auto_expired_5m')
+    expect(ticket.cancel_reason).toBe('auto_expired_15m')
   })
 })

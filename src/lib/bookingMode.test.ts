@@ -17,8 +17,8 @@ describe('bookingMode helpers', () => {
     expect(isTableCapacityBusiness({ category: 'umkm', booking_mode: 'table_capacity' })).toBe(true)
   })
 
-  it('returns Indonesian cancel reason labels including auto_expired_5m', () => {
-    expect(getCancelReasonLabel('auto_expired_5m')).toBe(AUTO_EXPIRE_REASON_TEXT)
+  it('returns Indonesian cancel reason labels including auto_expired_15m', () => {
+    expect(getCancelReasonLabel('auto_expired_15m')).toBe(AUTO_EXPIRE_REASON_TEXT)
     expect(getCancelReasonLabel('owner_cancel')).toBe('Dibatalkan oleh pemilik usaha')
     expect(getCancelReasonLabel('store_closed')).toBe('Dibatalkan karena toko tutup')
     expect(getCancelReasonLabel(null)).toBeNull()
