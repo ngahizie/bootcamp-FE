@@ -8,4 +8,5 @@ export {
 export { ServiceListCard, type ServiceListCardProps } from './ServiceListCard'
 export { useBusinessQuery } from './useBusinessQuery'
 export { useCreateBookingMutation } from './useCreateBookingMutation'
+export { usePublicBusinessesQuery } from './usePublicBusinessesQuery'
 export { useSlotsQuery } from './useSlotsQuery'

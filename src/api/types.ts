@@ -78,6 +78,35 @@ export interface PublicBusinessResponse {
   services: Service[]
 }
 
+export interface PublicDirectoryBusiness {
+  id: string
+  slug: string
+  nama_usaha: string
+  deskripsi: string
+  alamat: string
+  area: string | null
+  category: string | null
+  rating: number
+  starting_price: number | null
+  image_url: string | null
+  lat: number | null
+  lng: number | null
+  distance_km: number | null
+}
+
+export interface PublicDirectoryParams {
+  q?: string
+  category?: string
+  sort?: 'nearest' | 'rating'
+  lat?: number
+  lng?: number
+}
+
+export interface PublicDirectoryResponse {
+  businesses: PublicDirectoryBusiness[]
+  total: number
+}
+
 export interface Slot {
   jam_mulai: string
   jam_selesai: string

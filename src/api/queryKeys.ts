@@ -1,6 +1,8 @@
-import type { AdminBookingStatusFilter } from './types'
+import type { AdminBookingStatusFilter, PublicDirectoryParams } from './types'
 
 export const queryKeys = {
+  publicBusinesses: (params: PublicDirectoryParams = {}) =>
+    ['public', 'businesses', params] as const,
   business: (slug: string) => ['business', slug] as const,
   slots: (slug: string, serviceId: string, date: string) =>
     ['slots', slug, serviceId, date] as const,
