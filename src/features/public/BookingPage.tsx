@@ -7,7 +7,11 @@ import {
   CheckIcon,
   ClockIcon,
   Loader2Icon,
+  MinusIcon,
+  PlusIcon,
   StoreIcon,
+  UsersIcon,
+  UtensilsIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -24,6 +28,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDurasi, formatTanggal } from '@/lib/format'
+import { isTableCapacityBusiness } from '@/lib/bookingMode'
 import { normalizeWa } from '@/lib/phone'
 import { getTodayWIB } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -40,6 +45,14 @@ const STEP_LABELS: ReadonlyArray<{ step: BookingStep; label: string }> = [
   { step: 1, label: 'Layanan' },
   { step: 2, label: 'Tanggal' },
   { step: 3, label: 'Jam' },
+  { step: 4, label: 'Data' },
+  { step: 5, label: 'Konfirmasi' },
+]
+
+const STEP_LABELS_TABLE_CAPACITY: ReadonlyArray<{ step: BookingStep; label: string }> = [
+  { step: 1, label: 'Meja' },
+  { step: 2, label: 'Tanggal' },
+  { step: 3, label: 'Kedatangan' },
   { step: 4, label: 'Data' },
   { step: 5, label: 'Konfirmasi' },
 ]
@@ -112,6 +125,7 @@ export function BookingPage({
   const [selectedServiceId, setSelectedServiceId] = useState<string>('')
   const [selectedDate, setSelectedDate] = useState<string>('')
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
+  const [guestCount, setGuestCount] = useState<number>(1)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const isSubmittingRef = useRef(false)
 
@@ -213,10 +227,17 @@ export function BookingPage({
     return false
   }
 
+  const isTableCapacity = isTableCapacityBusiness(business)
+  const stepLabels = isTableCapacity ? STEP_LABELS_TABLE_CAPACITY : STEP_LABELS
+  const maxGuestsForService = selectedService?.max_guests ?? 20
+  const effectiveGuestCount = Math.min(Math.max(1, guestCount), maxGuestsForService)
+
   const handleSelectService = (service: Service) => {
     setSelectedServiceId(service.id)
     setSelectedSlot(null)
     setSubmitError(null)
+    const maxG = service.max_guests ?? 20
+    setGuestCount((prev) => Math.min(Math.max(1, prev), maxG))
     setStep(2)
   }
 
@@ -285,6 +306,7 @@ export function BookingPage({
         nama_pelanggan: values.nama_pelanggan.trim(),
         no_wa: normalizedWa,
         catatan: values.catatan.trim().length > 0 ? values.catatan.trim() : null,
+        ...(isTableCapacity ? { jumlah_tamu: effectiveGuestCount } : {}),
       })
 
       if (onBooked) {
@@ -295,7 +317,11 @@ export function BookingPage({
     } catch (error) {
       if (isApiError(error)) {
         if (error.status === 409) {
-          toast.error('Maaf, slot baru saja terisi. Silakan pilih jam lain.')
+          toast.error(
+            error.code === 'TABLES_FULL'
+              ? 'Maaf, seluruh meja untuk layanan ini sudah penuh.'
+              : 'Maaf, slot baru saja terisi. Silakan pilih jam lain.',
+          )
           setSelectedSlot(null)
           setStep(3)
           await queryClient.invalidateQueries({
@@ -346,14 +372,14 @@ export function BookingPage({
     <PublicLayout businessName={business.nama_usaha} subtitle="Formulir Reservasi Online">
       <div className="mx-auto w-full max-w-3xl space-y-5">
         <PageHeader
-          title="Buat Booking"
-          description={STEP_LABELS.find((item) => item.step === activeStep)?.label}
+          title={isTableCapacity ? 'Reservasi Meja' : 'Buat Booking'}
+          description={stepLabels.find((item) => item.step === activeStep)?.label}
           onBack={handleBack}
           backLabel={activeStep === 1 ? 'Kembali ke profil usaha' : 'Kembali ke langkah sebelumnya'}
         />
 
         <nav aria-label="Tahapan booking" className="grid grid-cols-5 gap-1.5">
-          {STEP_LABELS.map((item) => {
+          {stepLabels.map((item) => {
             const isCurrent = item.step === activeStep
             const isDone = item.step < activeStep
             return (
@@ -391,7 +417,7 @@ export function BookingPage({
         {activeStep === 1 ? (
           <section aria-labelledby="step-service-heading" className="space-y-3">
             <h2 id="step-service-heading" className="text-foreground text-base font-semibold">
-              1. Pilih Layanan
+              {isTableCapacity ? '1. Pilih Meja / Area' : '1. Pilih Layanan'}
             </h2>
             {services.length === 0 ? (
               <EmptyState
@@ -402,13 +428,19 @@ export function BookingPage({
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {services.map((service) => {
                   const isSelected = service.id === activeServiceId
+                  const totalTables = service.total_tables
+                  const availableTables = service.available_tables ?? totalTables
+                  const isTablesFull =
+                    isTableCapacity && availableTables !== undefined && availableTables <= 0
+
                   return (
                     <button
                       key={service.id}
                       type="button"
+                      disabled={isTablesFull}
                       onClick={() => handleSelectService(service)}
                       className={cn(
-                        'focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2',
+                        'focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60',
                         isSelected
                           ? 'border-brand-accent bg-brand-accent/5'
                           : 'border-border bg-card hover:border-foreground/30',
@@ -417,11 +449,37 @@ export function BookingPage({
                       <div className="min-w-0 flex-1 space-y-1">
                         <p className="text-foreground font-semibold">{service.nama_layanan}</p>
                         <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                          <PriceTag amount={service.harga} className="text-foreground" />
-                          <span className="inline-flex items-center gap-1">
-                            <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                            {formatDurasi(service.durasi_menit)}
-                          </span>
+                          {service.harga === 0 ? (
+                            <span className="text-brand-accent font-semibold">Gratis</span>
+                          ) : (
+                            <PriceTag amount={service.harga} className="text-foreground" />
+                          )}
+                          {isTableCapacity && totalTables !== undefined ? (
+                            <>
+                              <span
+                                className={cn(
+                                  'inline-flex items-center gap-1 font-medium',
+                                  isTablesFull ? 'text-destructive' : 'text-emerald-700',
+                                )}
+                              >
+                                <UtensilsIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                {isTablesFull
+                                  ? 'Penuh'
+                                  : `Tersisa ${availableTables} dari ${totalTables} meja`}
+                              </span>
+                              {service.max_guests ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <UsersIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                  Maks. {service.max_guests} tamu
+                                </span>
+                              ) : null}
+                            </>
+                          ) : (
+                            <span className="inline-flex items-center gap-1">
+                              <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                              {formatDurasi(service.durasi_menit)}
+                            </span>
+                          )}
                         </div>
                       </div>
                       {isSelected ? (
@@ -480,7 +538,7 @@ export function BookingPage({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 id="step-slot-heading" className="text-foreground text-base font-semibold">
-                  3. Pilih Jam
+                  {isTableCapacity ? '3. Jam Kedatangan & Jumlah Tamu' : '3. Pilih Jam'}
                 </h2>
                 {selectedDate ? (
                   <p className="text-muted-foreground text-xs">{formatTanggal(selectedDate)}</p>
@@ -494,6 +552,72 @@ export function BookingPage({
                 Ubah tanggal
               </button>
             </div>
+
+            {isTableCapacity ? (
+              <div className="border-border bg-card space-y-3 rounded-xl border p-3.5">
+                {slotsQuery.data?.total_tables !== undefined ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-muted-foreground">Ketersediaan Meja</span>
+                    <span
+                      className={cn(
+                        'font-semibold',
+                        (slotsQuery.data.available_tables ?? 0) > 0
+                          ? 'text-emerald-700'
+                          : 'text-destructive',
+                      )}
+                    >
+                      {(slotsQuery.data.available_tables ?? 0) > 0
+                        ? `Tersisa ${slotsQuery.data.available_tables} dari ${slotsQuery.data.total_tables} meja`
+                        : 'Penuh'}
+                    </span>
+                  </div>
+                ) : null}
+
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <Label htmlFor="guest-count-value" className="text-sm font-medium">
+                      Jumlah Tamu
+                    </Label>
+                    <p className="text-muted-foreground text-xs">
+                      Maksimal {maxGuestsForService} orang per meja • tanpa batas durasi makan
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Kurangi jumlah tamu"
+                      disabled={effectiveGuestCount <= 1}
+                      onClick={() => setGuestCount((prev) => Math.max(1, prev - 1))}
+                      className="min-h-11 min-w-11"
+                    >
+                      <MinusIcon className="size-4" aria-hidden="true" />
+                    </Button>
+                    <span
+                      id="guest-count-value"
+                      data-testid="guest-count"
+                      className="min-w-8 text-center text-sm font-bold tabular-nums"
+                    >
+                      {effectiveGuestCount}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Tambah jumlah tamu"
+                      disabled={effectiveGuestCount >= maxGuestsForService}
+                      onClick={() =>
+                        setGuestCount((prev) => Math.min(maxGuestsForService, prev + 1))
+                      }
+                      className="min-h-11 min-w-11"
+                    >
+                      <PlusIcon className="size-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
 
             {slotsQuery.isLoading ? (
               <LoadingSkeleton variant="card" count={4} label="Memuat slot tersedia..." />
@@ -525,8 +649,12 @@ export function BookingPage({
             ) : (slotsQuery.data?.slots.length ?? 0) === 0 ? (
               <EmptyState
                 icon={<ClockIcon className="size-6" aria-hidden="true" />}
-                title="Slot penuh"
-                description="Semua jadwal pada tanggal ini sudah terisi atau telah lewat. Silakan pilih tanggal lain."
+                title={isTableCapacity ? 'Meja penuh' : 'Slot penuh'}
+                description={
+                  isTableCapacity
+                    ? 'Seluruh meja untuk area ini sedang terisi pada tanggal yang dipilih.'
+                    : 'Semua jadwal pada tanggal ini sudah terisi atau telah lewat. Silakan pilih tanggal lain.'
+                }
                 action={
                   <Button
                     type="button"
@@ -666,27 +794,44 @@ export function BookingPage({
             <Card className="gap-0 py-0">
               <CardContent className="space-y-3 p-4 text-sm">
                 <div className="flex items-start justify-between gap-3">
-                  <span className="text-muted-foreground">Layanan</span>
+                  <span className="text-muted-foreground">
+                    {isTableCapacity ? 'Meja / Area' : 'Layanan'}
+                  </span>
                   <span className="text-foreground text-right font-semibold">
                     {selectedService.nama_layanan}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Durasi</span>
-                  <span className="text-foreground">
-                    {formatDurasi(selectedService.durasi_menit)}
-                  </span>
-                </div>
+                {isTableCapacity ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">Jumlah Tamu</span>
+                    <span className="text-foreground font-medium">{effectiveGuestCount} orang</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">Durasi</span>
+                    <span className="text-foreground">
+                      {formatDurasi(selectedService.durasi_menit)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-muted-foreground">Harga</span>
-                  <PriceTag amount={selectedService.harga} />
+                  {selectedService.harga === 0 ? (
+                    <span className="text-brand-accent font-semibold">Gratis</span>
+                  ) : (
+                    <PriceTag amount={selectedService.harga} />
+                  )}
                 </div>
                 <div className="border-border flex items-start justify-between gap-3 border-t pt-3">
-                  <span className="text-muted-foreground">Jadwal</span>
+                  <span className="text-muted-foreground">
+                    {isTableCapacity ? 'Kedatangan' : 'Jadwal'}
+                  </span>
                   <div className="text-right">
                     <p className="text-foreground font-medium">{formatTanggal(selectedDate)}</p>
                     <p className="text-muted-foreground text-xs tabular-nums">
-                      {selectedSlot.jam_mulai}–{selectedSlot.jam_selesai} WIB
+                      {isTableCapacity
+                        ? `Pukul ${selectedSlot.jam_mulai} WIB`
+                        : `${selectedSlot.jam_mulai}–${selectedSlot.jam_selesai} WIB`}
                     </p>
                   </div>
                 </div>

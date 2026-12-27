@@ -1,4 +1,11 @@
-import type { AdminService, BookingSource, BookingStatus, Business } from '@/api/types'
+import type {
+  AdminService,
+  BookingMode,
+  BookingSource,
+  BookingStatus,
+  Business,
+  CancelReason,
+} from '@/api/types'
 import { addDays, formatIsoWib, getNowWib, getWeekday } from './domain'
 
 export const MOCK_DB_STORAGE_KEY = 'bootcamp_mock_db_v2'
@@ -23,6 +30,10 @@ export interface MockBooking {
   jam_selesai: string
   status: BookingStatus
   sumber: BookingSource
+  booking_mode?: BookingMode
+  jumlah_tamu?: number | null
+  expires_at?: string | null
+  cancel_reason?: CancelReason | null
   created_at: string
   updated_at: string
 }
@@ -70,13 +81,17 @@ const SRV_SALON_OLD = '22222222-bbbb-4222-8222-000000000004'
 const USER_BARBER_ID = '99999999-1111-4999-8999-000000000001'
 const USER_SALON_ID = '99999999-2222-4999-8999-000000000002'
 const USER_CLINIC_DENTAL_ID = '99999999-3333-4999-8999-000000000003'
+const USER_CAFE_ID = '99999999-4444-4999-8999-000000000004'
 const USER_CLINIC_PHYSIO_ID = '99999999-5555-4999-8999-000000000005'
+const USER_RESTO_ID = '99999999-6666-4999-8999-000000000006'
 
 export const DEMO_ACCOUNTS = {
   barber: { email: 'owner@pangkasrapi.test', password: 'demo12345' },
   salon: { email: 'owner@saloncantik.test', password: 'demo12345' },
   clinicDental: { email: 'owner@senyumsehat.test', password: 'demo12345' },
   clinicPhysio: { email: 'owner@fisioprima.test', password: 'demo12345' },
+  cafe: { email: 'owner@kopiteduh.test', password: 'demo12345' },
+  resto: { email: 'owner@saungsunda.test', password: 'demo12345' },
 } as const
 
 function pickNonHolidayOffset(
@@ -168,6 +183,8 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       tanggal_libur_khusus: [],
       enable_staff_selection: false,
       timezone: 'Asia/Jakarta',
+      category: 'restaurant-cafe',
+      booking_mode: 'table_capacity',
     },
     {
       id: BIZ_CLINIC_PHYSIO_ID,
@@ -202,6 +219,8 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       tanggal_libur_khusus: [],
       enable_staff_selection: false,
       timezone: 'Asia/Jakarta',
+      category: 'restaurant-cafe',
+      booking_mode: 'table_capacity',
     },
   ]
 
@@ -342,6 +361,8 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       nama_layanan: 'Reservasi Meja 2 Orang',
       harga: 0,
       durasi_menit: 60,
+      total_tables: 10,
+      max_guests: 2,
       is_active: true,
       created_at: seededAt,
       updated_at: seededAt,
@@ -352,6 +373,8 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       nama_layanan: 'Reservasi Meja 4 Orang',
       harga: 0,
       durasi_menit: 90,
+      total_tables: 8,
+      max_guests: 4,
       is_active: true,
       created_at: seededAt,
       updated_at: seededAt,
@@ -362,6 +385,8 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       nama_layanan: 'Private Meeting Booth (6 Orang)',
       harga: 50000,
       durasi_menit: 120,
+      total_tables: 3,
+      max_guests: 6,
       is_active: true,
       created_at: seededAt,
       updated_at: seededAt,
@@ -392,6 +417,8 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       nama_layanan: 'Reservasi Saung Keluarga (6–8 Orang)',
       harga: 0,
       durasi_menit: 90,
+      total_tables: 6,
+      max_guests: 8,
       is_active: true,
       created_at: seededAt,
       updated_at: seededAt,
@@ -402,6 +429,8 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       nama_layanan: 'Reservasi Meja Indoor AC (4 Orang)',
       harga: 0,
       durasi_menit: 60,
+      total_tables: 12,
+      max_guests: 4,
       is_active: true,
       created_at: seededAt,
       updated_at: seededAt,
@@ -611,6 +640,18 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       business_id: BIZ_CLINIC_PHYSIO_ID,
       email: DEMO_ACCOUNTS.clinicPhysio.email,
       password: DEMO_ACCOUNTS.clinicPhysio.password,
+    },
+    {
+      id: USER_CAFE_ID,
+      business_id: BIZ_CAFE_ID,
+      email: DEMO_ACCOUNTS.cafe.email,
+      password: DEMO_ACCOUNTS.cafe.password,
+    },
+    {
+      id: USER_RESTO_ID,
+      business_id: BIZ_RESTO_ID,
+      email: DEMO_ACCOUNTS.resto.email,
+      password: DEMO_ACCOUNTS.resto.password,
     },
   ]
 

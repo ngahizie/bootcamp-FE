@@ -13,6 +13,7 @@ import type {
   StoreStatusAction,
 } from '@/api/types'
 import { parseBlockedTimeRange } from '@/lib/storeOperational'
+import { AUTO_EXPIRE_MS, isTableCapacityBusiness } from '@/lib/bookingMode'
 import { UMKM_DIRECTORY, calculateDistanceKm } from '@/data/umkmDirectory'
 import {
   getAuthenticatedContext,
@@ -87,22 +88,60 @@ function fail(
   )
 }
 
-function toPublicService(service: MockService): Service {
+function countActiveTableBookings(db: MockDatabase, serviceId: string, tanggal: string): number {
+  return db.bookings.filter(
+    (item) =>
+      item.service_id === serviceId &&
+      item.tanggal === tanggal &&
+      isActiveBookingStatus(item.status),
+  ).length
+}
+
+function expireOverdueBookings(db: MockDatabase, now: Date = new Date()): boolean {
+  const nowMs = now.getTime()
+  const nowIso = formatIsoWib(now)
+  let changed = false
+
+  for (const booking of db.bookings) {
+    if (booking.status === 'menunggu' && booking.expires_at) {
+      const expiresMs = Date.parse(booking.expires_at)
+      if (Number.isFinite(expiresMs) && expiresMs <= nowMs) {
+        booking.status = 'batal'
+        booking.cancel_reason = 'auto_expired_5m'
+        booking.updated_at = nowIso
+        changed = true
+      }
+    }
+  }
+
+  if (changed) {
+    saveDb(db)
+  }
+  return changed
+}
+
+function toPublicService(service: MockService, availableTables?: number): Service {
   return {
     id: service.id,
     nama_layanan: service.nama_layanan,
     harga: service.harga,
     durasi_menit: service.durasi_menit,
+    ...(service.total_tables !== undefined ? { total_tables: service.total_tables } : {}),
+    ...(service.max_guests !== undefined ? { max_guests: service.max_guests } : {}),
+    ...(availableTables !== undefined ? { available_tables: availableTables } : {}),
   }
 }
 
-function toAdminService(service: MockService): AdminService {
+function toAdminService(service: MockService, availableTables?: number): AdminService {
   return {
     id: service.id,
     nama_layanan: service.nama_layanan,
     harga: service.harga,
     durasi_menit: service.durasi_menit,
     is_active: service.is_active,
+    ...(service.total_tables !== undefined ? { total_tables: service.total_tables } : {}),
+    ...(service.max_guests !== undefined ? { max_guests: service.max_guests } : {}),
+    ...(availableTables !== undefined ? { available_tables: availableTables } : {}),
     created_at: service.created_at,
     updated_at: service.updated_at,
   }
@@ -121,6 +160,10 @@ function toAdminBooking(booking: MockBooking, db: MockDatabase): AdminBooking {
     catatan: booking.catatan,
     status: booking.status,
     sumber: booking.sumber,
+    booking_mode: booking.booking_mode ?? 'time_slot',
+    jumlah_tamu: booking.jumlah_tamu ?? null,
+    expires_at: booking.expires_at ?? null,
+    cancel_reason: booking.cancel_reason ?? null,
     service: service
       ? toPublicService(service)
       : {
@@ -312,22 +355,33 @@ function validateAndComputeBookingSlot(
       isActiveBookingStatus(item.status),
   )
 
-  const hasOverlap = businessDayBookings.some((item) => {
-    const existingStart = timeToMinutes(item.jam_mulai)
-    const existingEnd = timeToMinutes(item.jam_selesai)
-    if (existingStart === null || existingEnd === null) {
-      return false
+  if (isTableCapacityBusiness(business)) {
+    const totalTables = service.total_tables ?? 1
+    const activeTableCount = countActiveTableBookings(db, service.id, params.tanggal)
+    if (activeTableCount >= totalTables) {
+      return {
+        ok: false,
+        response: fail(409, 'TABLES_FULL', 'Maaf, seluruh meja untuk layanan ini sudah penuh.'),
+      }
     }
-    return rangesOverlap(startMin, endMin, existingStart, existingEnd)
-  })
-  if (hasOverlap) {
-    return {
-      ok: false,
-      response: fail(
-        409,
-        'SLOT_ALREADY_BOOKED',
-        'Maaf, slot jam ini baru saja terisi. Silakan pilih jam lain',
-      ),
+  } else {
+    const hasOverlap = businessDayBookings.some((item) => {
+      const existingStart = timeToMinutes(item.jam_mulai)
+      const existingEnd = timeToMinutes(item.jam_selesai)
+      if (existingStart === null || existingEnd === null) {
+        return false
+      }
+      return rangesOverlap(startMin, endMin, existingStart, existingEnd)
+    })
+    if (hasOverlap) {
+      return {
+        ok: false,
+        response: fail(
+          409,
+          'SLOT_ALREADY_BOOKED',
+          'Maaf, slot jam ini baru saja terisi. Silakan pilih jam lain',
+        ),
+      }
     }
   }
 
@@ -362,6 +416,7 @@ const CREATE_BOOKING_KEYS = new Set([
   'nama_pelanggan',
   'no_wa',
   'catatan',
+  'jumlah_tamu',
 ])
 
 const WALK_IN_KEYS = new Set([
@@ -371,6 +426,7 @@ const WALK_IN_KEYS = new Set([
   'nama_pelanggan',
   'no_wa',
   'catatan',
+  'jumlah_tamu',
 ])
 
 const UPDATE_BUSINESS_KEYS = new Set([
@@ -531,14 +587,24 @@ export const handlers = [
     await maybeDelay()
     const slug = String(params.slug ?? '')
     const db = getDb()
+    expireOverdueBookings(db)
     const business = db.businesses.find((item) => item.slug === slug)
     if (!business) {
       return fail(404, 'NOT_FOUND', 'Usaha tidak ditemukan')
     }
 
+    const today = getNowWib().date
+    const tableMode = isTableCapacityBusiness(business)
     const services = db.services
       .filter((item) => item.business_id === business.id && item.is_active)
-      .map(toPublicService)
+      .map((service) => {
+        if (!tableMode) {
+          return toPublicService(service)
+        }
+        const totalTables = service.total_tables ?? 1
+        const activeCount = countActiveTableBookings(db, service.id, today)
+        return toPublicService(service, Math.max(0, totalTables - activeCount))
+      })
 
     return ok({ business, services })
   }),
@@ -556,6 +622,7 @@ export const handlers = [
     }
 
     const db = getDb()
+    expireOverdueBookings(db)
     const business = db.businesses.find((item) => item.slug === slug)
     if (!business) {
       return fail(404, 'NOT_FOUND', 'Usaha tidak ditemukan')
@@ -571,6 +638,27 @@ export const handlers = [
       return fail(400, 'SERVICE_INACTIVE', 'Layanan tidak tersedia, silakan pilih ulang')
     }
 
+    const tableMode = isTableCapacityBusiness(business)
+    if (tableMode) {
+      const totalTables = service.total_tables ?? 1
+      const activeCount = countActiveTableBookings(db, service.id, date)
+      const availableTables = Math.max(0, totalTables - activeCount)
+      const generated = generateSlots(business, 15, date, [])
+
+      return ok({
+        date,
+        is_holiday: generated.is_holiday,
+        holiday_reason: generated.holiday_reason,
+        service_id: service.id,
+        durasi_menit: service.durasi_menit,
+        booking_mode: 'table_capacity',
+        total_tables: totalTables,
+        available_tables: availableTables,
+        max_guests: service.max_guests ?? null,
+        slots: availableTables > 0 ? generated.slots : [],
+      })
+    }
+
     const businessBookings = db.bookings.filter((item) => item.business_id === business.id)
     const generated = generateSlots(business, service.durasi_menit, date, businessBookings)
 
@@ -580,6 +668,7 @@ export const handlers = [
       holiday_reason: generated.holiday_reason,
       service_id: service.id,
       durasi_menit: service.durasi_menit,
+      booking_mode: 'time_slot',
       slots: generated.slots,
     })
   }),
@@ -608,11 +697,31 @@ export const handlers = [
     const rawWa = typeof parsed.data.no_wa === 'string' ? parsed.data.no_wa : ''
     const rawCatatan = typeof parsed.data.catatan === 'string' ? parsed.data.catatan.trim() : ''
     const catatan = rawCatatan.length > 0 ? rawCatatan : null
+    const rawJumlahTamu = parsed.data.jumlah_tamu
 
     const db = getDb()
+    expireOverdueBookings(db)
     const business = db.businesses.find((item) => item.slug === businessSlug)
     if (!business) {
       return fail(404, 'NOT_FOUND', 'Usaha tidak ditemukan')
+    }
+
+    const tableMode = isTableCapacityBusiness(business)
+    let jumlahTamu: number | null = null
+    if (rawJumlahTamu !== undefined && rawJumlahTamu !== null) {
+      if (
+        typeof rawJumlahTamu !== 'number' ||
+        !Number.isInteger(rawJumlahTamu) ||
+        rawJumlahTamu < 1 ||
+        rawJumlahTamu > 50
+      ) {
+        return fail(400, 'VALIDATION_ERROR', 'Jumlah tamu harus antara 1–50 orang', {
+          jumlah_tamu: 'Harus antara 1–50 orang',
+        })
+      }
+      jumlahTamu = rawJumlahTamu
+    } else if (tableMode) {
+      jumlahTamu = 1
     }
 
     const normalizedWa = normalizeWa(rawWa)
@@ -634,7 +743,23 @@ export const handlers = [
       return validation.response
     }
 
-    const nowIso = formatIsoWib()
+    if (
+      tableMode &&
+      jumlahTamu !== null &&
+      validation.service.max_guests &&
+      jumlahTamu > validation.service.max_guests
+    ) {
+      return fail(
+        400,
+        'VALIDATION_ERROR',
+        `Jumlah tamu melebihi kapasitas meja (maksimal ${validation.service.max_guests} orang)`,
+        { jumlah_tamu: `Maksimal ${validation.service.max_guests} orang` },
+      )
+    }
+
+    const nowMs = Date.now()
+    const nowIso = formatIsoWib(new Date(nowMs))
+    const expiresAt = new Date(nowMs + AUTO_EXPIRE_MS).toISOString()
     const existingCodes = new Set(db.bookings.map((item) => item.kode_booking))
     const newBooking: MockBooking = {
       id: generateId(),
@@ -649,6 +774,10 @@ export const handlers = [
       jam_selesai: validation.jamSelesai,
       status: 'menunggu',
       sumber: 'online',
+      booking_mode: tableMode ? 'table_capacity' : 'time_slot',
+      jumlah_tamu: jumlahTamu,
+      expires_at: expiresAt,
+      cancel_reason: null,
       created_at: nowIso,
       updated_at: nowIso,
     }
@@ -661,6 +790,10 @@ export const handlers = [
         kode_booking: newBooking.kode_booking,
         status: newBooking.status,
         sumber: newBooking.sumber,
+        booking_mode: newBooking.booking_mode,
+        jumlah_tamu: newBooking.jumlah_tamu ?? null,
+        expires_at: newBooking.expires_at ?? null,
+        cancel_reason: newBooking.cancel_reason ?? null,
         tanggal: newBooking.tanggal,
         jam_mulai: newBooking.jam_mulai,
         jam_selesai: newBooking.jam_selesai,
@@ -679,6 +812,7 @@ export const handlers = [
     const rawKode = decodeURIComponent(String(params.kodeBooking ?? '')).trim()
     const normalizedKode = rawKode.replace(/^#/, '').toUpperCase()
     const db = getDb()
+    expireOverdueBookings(db)
 
     const booking = db.bookings.find((item) => item.kode_booking.toUpperCase() === normalizedKode)
     if (!booking) {
@@ -710,6 +844,12 @@ export const handlers = [
       kode_booking: booking.kode_booking,
       status: booking.status,
       sumber: booking.sumber,
+      booking_mode:
+        booking.booking_mode ??
+        (isTableCapacityBusiness(business) ? 'table_capacity' : 'time_slot'),
+      jumlah_tamu: booking.jumlah_tamu ?? null,
+      expires_at: booking.expires_at ?? null,
+      cancel_reason: booking.cancel_reason ?? null,
       tanggal: booking.tanggal,
       jam_mulai: booking.jam_mulai,
       jam_selesai: booking.jam_selesai,
@@ -832,6 +972,7 @@ export const handlers = [
     }
 
     const db = getDb()
+    expireOverdueBookings(db)
     const dayBookings = db.bookings
       .filter((item) => item.business_id === auth.business.id && item.tanggal === dateParam)
       .sort(sortBookings)
@@ -895,6 +1036,26 @@ export const handlers = [
     }
 
     const db = getDb()
+    expireOverdueBookings(db)
+    const rawJumlahTamu = parsed.data.jumlah_tamu
+    const tableMode = isTableCapacityBusiness(auth.business)
+    let jumlahTamu: number | null = null
+    if (rawJumlahTamu !== undefined && rawJumlahTamu !== null) {
+      if (
+        typeof rawJumlahTamu !== 'number' ||
+        !Number.isInteger(rawJumlahTamu) ||
+        rawJumlahTamu < 1 ||
+        rawJumlahTamu > 50
+      ) {
+        return fail(400, 'VALIDATION_ERROR', 'Jumlah tamu harus antara 1–50 orang', {
+          jumlah_tamu: 'Harus antara 1–50 orang',
+        })
+      }
+      jumlahTamu = rawJumlahTamu
+    } else if (tableMode) {
+      jumlahTamu = 1
+    }
+
     const validation = validateAndComputeBookingSlot(db, auth.business, {
       serviceId,
       tanggal,
@@ -907,7 +1068,9 @@ export const handlers = [
       return validation.response
     }
 
-    const nowIso = formatIsoWib()
+    const nowMs = Date.now()
+    const nowIso = formatIsoWib(new Date(nowMs))
+    const expiresAt = new Date(nowMs + AUTO_EXPIRE_MS).toISOString()
     const existingCodes = new Set(db.bookings.map((item) => item.kode_booking))
     const newBooking: MockBooking = {
       id: generateId(),
@@ -922,6 +1085,10 @@ export const handlers = [
       jam_selesai: validation.jamSelesai,
       status: 'menunggu',
       sumber: 'walk_in',
+      booking_mode: tableMode ? 'table_capacity' : 'time_slot',
+      jumlah_tamu: jumlahTamu,
+      expires_at: expiresAt,
+      cancel_reason: null,
       created_at: nowIso,
       updated_at: nowIso,
     }
@@ -976,6 +1143,12 @@ export const handlers = [
     }
 
     booking.status = targetStatus
+    if (targetStatus === 'sedang_dilayani' || targetStatus === 'selesai') {
+      booking.expires_at = null
+      booking.cancel_reason = null
+    } else if (targetStatus === 'batal') {
+      booking.cancel_reason = 'owner_cancel'
+    }
     booking.updated_at = formatIsoWib()
     saveDb(db)
 
@@ -991,10 +1164,20 @@ export const handlers = [
     }
 
     const db = getDb()
+    expireOverdueBookings(db)
+    const today = getNowWib().date
+    const tableMode = isTableCapacityBusiness(auth.business)
     const services = db.services
       .filter((item) => item.business_id === auth.business.id)
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
-      .map(toAdminService)
+      .map((service) => {
+        if (!tableMode) {
+          return toAdminService(service)
+        }
+        const totalTables = service.total_tables ?? 1
+        const activeCount = countActiveTableBookings(db, service.id, today)
+        return toAdminService(service, Math.max(0, totalTables - activeCount))
+      })
 
     return ok(services)
   }),
@@ -1015,6 +1198,8 @@ export const handlers = [
     const harga = parsed.data.harga
     const durasi = parsed.data.durasi_menit
     const isActive = parsed.data.is_active === undefined ? true : parsed.data.is_active
+    const rawTotalTables = parsed.data.total_tables
+    const rawMaxGuests = parsed.data.max_guests
 
     if (nama.length < 1 || nama.length > 120) {
       return fail(400, 'VALIDATION_ERROR', 'Nama layanan wajib 1–120 karakter')
@@ -1028,6 +1213,25 @@ export const handlers = [
     if (typeof isActive !== 'boolean') {
       return fail(400, 'VALIDATION_ERROR', 'is_active harus berupa boolean')
     }
+    if (
+      rawTotalTables !== undefined &&
+      (typeof rawTotalTables !== 'number' ||
+        !Number.isInteger(rawTotalTables) ||
+        rawTotalTables < 1 ||
+        rawTotalTables > 500)
+    ) {
+      return fail(400, 'VALIDATION_ERROR', 'Jumlah meja harus bilangan bulat antara 1–500')
+    }
+    if (
+      rawMaxGuests !== undefined &&
+      rawMaxGuests !== null &&
+      (typeof rawMaxGuests !== 'number' ||
+        !Number.isInteger(rawMaxGuests) ||
+        rawMaxGuests < 1 ||
+        rawMaxGuests > 50)
+    ) {
+      return fail(400, 'VALIDATION_ERROR', 'Kapasitas tamu per meja harus antara 1–50 orang')
+    }
 
     const db = getDb()
     const nowIso = formatIsoWib()
@@ -1038,6 +1242,8 @@ export const handlers = [
       harga,
       durasi_menit: durasi,
       is_active: isActive,
+      ...(rawTotalTables !== undefined ? { total_tables: rawTotalTables } : {}),
+      ...(rawMaxGuests !== undefined ? { max_guests: rawMaxGuests } : {}),
       created_at: nowIso,
       updated_at: nowIso,
     }
@@ -1064,6 +1270,8 @@ export const handlers = [
     const harga = parsed.data.harga
     const durasi = parsed.data.durasi_menit
     const isActive = parsed.data.is_active
+    const rawTotalTables = parsed.data.total_tables
+    const rawMaxGuests = parsed.data.max_guests
 
     if (nama.length < 1 || nama.length > 120) {
       return fail(400, 'VALIDATION_ERROR', 'Nama layanan wajib 1–120 karakter')
@@ -1076,6 +1284,25 @@ export const handlers = [
     }
     if (typeof isActive !== 'boolean') {
       return fail(400, 'VALIDATION_ERROR', 'is_active wajib boolean')
+    }
+    if (
+      rawTotalTables !== undefined &&
+      (typeof rawTotalTables !== 'number' ||
+        !Number.isInteger(rawTotalTables) ||
+        rawTotalTables < 1 ||
+        rawTotalTables > 500)
+    ) {
+      return fail(400, 'VALIDATION_ERROR', 'Jumlah meja harus bilangan bulat antara 1–500')
+    }
+    if (
+      rawMaxGuests !== undefined &&
+      rawMaxGuests !== null &&
+      (typeof rawMaxGuests !== 'number' ||
+        !Number.isInteger(rawMaxGuests) ||
+        rawMaxGuests < 1 ||
+        rawMaxGuests > 50)
+    ) {
+      return fail(400, 'VALIDATION_ERROR', 'Kapasitas tamu per meja harus antara 1–50 orang')
     }
 
     const db = getDb()
@@ -1091,6 +1318,12 @@ export const handlers = [
     service.harga = harga
     service.durasi_menit = durasi
     service.is_active = isActive
+    if (rawTotalTables !== undefined) {
+      service.total_tables = rawTotalTables
+    }
+    if (rawMaxGuests !== undefined) {
+      service.max_guests = rawMaxGuests
+    }
     service.updated_at = formatIsoWib()
     saveDb(db)
 
@@ -1571,6 +1804,7 @@ export const handlers = [
   http.get('*/api/v1/public/customers/bookings', async () => {
     await maybeDelay()
     const db = getDb()
+    expireOverdueBookings(db)
     const items: CustomerBookingItem[] = db.bookings
       .slice()
       .sort((a, b) => {
@@ -1588,6 +1822,12 @@ export const handlers = [
           nama_usaha: business?.nama_usaha ?? 'Usaha UMKM',
           nama_layanan: service?.nama_layanan ?? 'Layanan',
           status: booking.status,
+          booking_mode:
+            booking.booking_mode ??
+            (isTableCapacityBusiness(business) ? 'table_capacity' : 'time_slot'),
+          jumlah_tamu: booking.jumlah_tamu ?? null,
+          expires_at: booking.expires_at ?? null,
+          cancel_reason: booking.cancel_reason ?? null,
           waktu_mulai: `${booking.tanggal}T${booking.jam_mulai}:00+07:00`,
           tanggal: booking.tanggal,
           jam_mulai: booking.jam_mulai,

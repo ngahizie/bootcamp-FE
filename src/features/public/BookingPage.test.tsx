@@ -291,4 +291,54 @@ describe('BookingPage', () => {
     expect(await screen.findByText('4. Data Pelanggan')).toBeInTheDocument()
     expect(await screen.findByText('Nomor WA ditolak oleh server.')).toBeInTheDocument()
   })
+
+  it('supports table_capacity flow for restaurant-cafe with guest stepper and handles TABLES_FULL 409', async () => {
+    const user = userEvent.setup()
+
+    renderBookingPage({
+      slug: 'kopi-teduh-roastery',
+    })
+
+    expect(await screen.findByText('1. Pilih Meja / Area')).toBeInTheDocument()
+    const tableBadges = await screen.findAllByText(/Tersisa \d+ dari \d+ meja/)
+    expect(tableBadges.length).toBeGreaterThan(0)
+
+    await user.click(tableBadges[0])
+
+    expect(await screen.findByText('2. Pilih Tanggal')).toBeInTheDocument()
+    await selectOpenDateInCalendar(user, [])
+
+    expect(await screen.findByText('3. Jam Kedatangan & Jumlah Tamu')).toBeInTheDocument()
+    expect(screen.getByText('Jumlah Tamu')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tambah jumlah tamu' }))
+
+    const arrivalSlots = await screen.findAllByRole('button', { name: /^\d{2}:\d{2}$/ })
+    await user.click(arrivalSlots[0])
+
+    expect(await screen.findByText('4. Data Pelanggan')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Nama Lengkap'), 'Budi Resto')
+    await user.type(screen.getByLabelText('Nomor WhatsApp'), '081234567890')
+    await user.click(screen.getByRole('button', { name: 'Lanjut ke Ringkasan' }))
+
+    expect(await screen.findByText('5. Ringkasan Booking')).toBeInTheDocument()
+    expect(screen.getByText('2 orang')).toBeInTheDocument()
+
+    server.use(
+      http.post('*/api/v1/bookings', () =>
+        HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'TABLES_FULL',
+              message: 'Meja di area ini sudah penuh.',
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Konfirmasi Booking' }))
+    expect(await screen.findByText('3. Jam Kedatangan & Jumlah Tamu')).toBeInTheDocument()
+  })
 })
