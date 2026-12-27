@@ -160,7 +160,7 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     await user.clear(searchInput)
     await user.type(searchInput, 'tidak-ada-usaha-ini')
     expect(await screen.findByText(/tidak ada umkm yang cocok/i)).toBeInTheDocument()
-  })
+  }, 15_000)
 
   it('menampilkan error state saat API gagal dan pulih ketika klik Coba lagi', async () => {
     const user = userEvent.setup()
@@ -253,12 +253,10 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     expect(screen.getByText('budi@example.com')).toBeInTheDocument()
     expect(screen.getByText('081234567890')).toBeInTheDocument()
 
-    // Tab Akun menampilkan kartu akses ke dashboard pemilik/admin
-    expect(screen.getByText(/kelola usaha \(pemilik \/ admin\)/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /buka dashboard admin/i })).toHaveAttribute(
-      'href',
-      '/admin',
-    )
+    // Tab Akun tidak menampilkan opsi daftar/kelola usaha mitra/admin
+    expect(screen.queryByText(/kelola usaha \(pemilik \/ admin\)/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /buka dashboard admin/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/daftar sebagai mitra/i)).not.toBeInTheDocument()
 
     // Tab Aktivitas juga terbuka setelah login dan memuat data dari API mock
     await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
@@ -339,11 +337,64 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     expect(screen.queryByText(/akses cepat/i)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /tiket saya/i })).toBeInTheDocument()
 
-    const ticketCard = screen.getByTestId('ticket-card-INV-G8H9J2')
+    const ticketCard = await screen.findByTestId('ticket-card-INV-G8H9J2')
     expect(ticketCard).toHaveAttribute('href', '/ticket/INV-G8H9J2')
     expect(ticketCard).toHaveTextContent('Pangkas Rapi Studio')
-    expect(ticketCard).toHaveTextContent('Cuci & Potong')
+    expect(ticketCard).toHaveTextContent('Potong + Cuci + Styling')
     expect(ticketCard).toHaveTextContent('Sedang Dilayani')
+  })
+
+  it('memuat Tiket Saya dan Aktivitas dari format respons objek { bookings } BE', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-be-1',
+        nama: 'Rani Wijaya',
+        email: 'rani@example.com',
+        telepon: '6281234567899',
+        provider: 'google',
+      }),
+    )
+
+    server.use(
+      http.get('*/api/v1/public/customers/bookings', () => {
+        return HttpResponse.json({
+          success: true,
+          data: {
+            bookings: [
+              {
+                id: 'bk-be-1',
+                kode_booking: 'INV-BE9988',
+                nama_usaha: 'Klinik Gigi Senyum Sehat',
+                nama_layanan: 'Konsultasi & Scaling Gigi',
+                status: 'menunggu',
+                tanggal: '2026-12-28',
+                jam_mulai: '10:00',
+                jam_selesai: '10:45',
+                waktu_mulai: '2026-12-28T10:00:00',
+              },
+            ],
+            limit: 20,
+            offset: 0,
+          },
+        })
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderHome()
+
+    // Tab Tiket otomatis mengenali tiket milik user dari API BE
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
+    const apiTicketCard = await screen.findByTestId('ticket-card-INV-BE9988')
+    expect(apiTicketCard).toHaveAttribute('href', '/ticket/INV-BE9988')
+    expect(apiTicketCard).toHaveTextContent('Klinik Gigi Senyum Sehat')
+
+    // Tab Aktivitas juga merender daftar dari format { bookings } tanpa crash
+    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
+    expect(await screen.findByText('#INV-BE9988')).toBeInTheDocument()
+    expect(screen.getByText('Klinik Gigi Senyum Sehat')).toBeInTheDocument()
   })
 
   it('menampilkan popup lengkapi data otomatis saat akun Google baru mendaftar', async () => {

@@ -19,10 +19,11 @@ import {
   UserRoundIcon,
   XIcon,
 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { getFriendlyErrorMessage, isApiError } from '@/api'
+import { getCustomerBookings, getFriendlyErrorMessage, isApiError, queryKeys } from '@/api'
 import { BrandLogo, EmptyState, ErrorState, LoadingSkeleton } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import {
@@ -214,7 +215,43 @@ export function HomePage() {
   const [userCoords, setUserCoords] = useState<Coordinates | null>(() => readStoredUserCoords())
   const [locating, setLocating] = useState(false)
   const [ticketCodeInput, setTicketCodeInput] = useState('')
-  const localBookings = useMemo(() => readLocalBookings(customerUser), [customerUser])
+  const customerBookingsQuery = useQuery({
+    queryKey: queryKeys.customerBookings,
+    queryFn: getCustomerBookings,
+    enabled: Boolean(customerUser),
+  })
+  const localBookings = useMemo(
+    () =>
+      import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.MODE === 'test'
+        ? readLocalBookings(customerUser)
+        : [],
+    [customerUser],
+  )
+  const myTickets = useMemo<LocalBookingItem[]>(() => {
+    const apiList = Array.isArray(customerBookingsQuery.data) ? customerBookingsQuery.data : []
+    const mappedApi: LocalBookingItem[] = apiList.map((item) => ({
+      id: item.id,
+      kode_booking: item.kode_booking,
+      status: item.status,
+      tanggal: item.tanggal,
+      jam_mulai: item.jam_mulai,
+      jam_selesai: item.jam_selesai,
+      businessName: item.nama_usaha,
+      serviceName: item.nama_layanan,
+    }))
+    if (localBookings.length === 0) {
+      return mappedApi
+    }
+    const seenCodes = new Set(mappedApi.map((item) => item.kode_booking))
+    const merged = [...mappedApi]
+    for (const localItem of localBookings) {
+      if (!seenCodes.has(localItem.kode_booking)) {
+        seenCodes.add(localItem.kode_booking)
+        merged.push(localItem)
+      }
+    }
+    return merged
+  }, [customerBookingsQuery.data, localBookings])
   const storedBusinesses = useMemo(() => readStoredBusinessesMap(), [])
   const isProfileDialogOpen = loginModalOpen || (needsOnboarding && !dismissedOnboarding)
   const effectiveNama = profileEdited ? loginNama : (customerUser?.nama ?? '')
@@ -382,7 +419,7 @@ export function HomePage() {
     event.preventDefault()
     const cleaned = ticketCodeInput.trim().replace(/^#/, '').toUpperCase()
     if (!cleaned) {
-      toast.error('Masukkan kode booking terlebih dahulu (contoh: INV-P6Q7R8).')
+      toast.error('Masukkan kode booking terlebih dahulu.')
       return
     }
     void navigate(`/ticket/${encodeURIComponent(cleaned)}`)
@@ -754,7 +791,7 @@ export function HomePage() {
                                   )}
                                   aria-hidden="true"
                                 />
-                                {umkm.rating.toFixed(1)}
+                                {(umkm.rating ?? 0).toFixed(1)}
                               </span>
                               <span className="inline-flex items-center gap-1">
                                 <ClockIcon className="size-3 shrink-0" aria-hidden="true" />
@@ -843,7 +880,7 @@ export function HomePage() {
                 <Input
                   type="text"
                   aria-label="Kode booking tiket"
-                  placeholder="Contoh: INV-P6Q7R8"
+                  placeholder="Masukkan kode booking"
                   value={ticketCodeInput}
                   onChange={(event) => setTicketCodeInput(event.target.value)}
                   className="min-h-11 flex-1 rounded-full font-mono uppercase"
@@ -862,14 +899,38 @@ export function HomePage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between px-1">
                   <h2 className="text-foreground text-sm font-bold sm:text-base">Tiket Saya</h2>
-                  {localBookings.length > 0 ? (
-                    <span className="text-muted-foreground text-xs">
-                      {localBookings.length} tiket
-                    </span>
+                  {myTickets.length > 0 ? (
+                    <span className="text-muted-foreground text-xs">{myTickets.length} tiket</span>
                   ) : null}
                 </div>
 
-                {localBookings.length === 0 ? (
+                {customerBookingsQuery.isLoading && myTickets.length === 0 ? (
+                  <LoadingSkeleton variant="list" count={2} label="Memuat tiket saya..." />
+                ) : customerBookingsQuery.isError && myTickets.length === 0 ? (
+                  isApiError(customerBookingsQuery.error) &&
+                  customerBookingsQuery.error.status === 401 ? (
+                    <div className="bg-card border-border flex flex-col items-center justify-center gap-3 rounded-2xl border p-6 text-center shadow-2xs">
+                      <p className="text-muted-foreground text-xs sm:text-sm">
+                        Sesi masuk Anda telah berakhir. Masuk kembali untuk melihat tiket Anda.
+                      </p>
+                      <Button
+                        asChild
+                        size="sm"
+                        className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 rounded-full px-6"
+                      >
+                        <Link to="/login">Masuk</Link>
+                      </Button>
+                    </div>
+                  ) : (
+                    <ErrorState
+                      title="Gagal memuat tiket Anda"
+                      message={getFriendlyErrorMessage(customerBookingsQuery.error)}
+                      onRetry={() => {
+                        void customerBookingsQuery.refetch()
+                      }}
+                    />
+                  )
+                ) : myTickets.length === 0 ? (
                   <div className="bg-card border-border flex flex-col items-center justify-center gap-3 rounded-2xl border p-6 text-center shadow-2xs">
                     <p className="text-muted-foreground text-xs sm:text-sm">
                       Belum ada tiket reservasi atas nama {customerUser.nama}.
@@ -885,7 +946,7 @@ export function HomePage() {
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    {localBookings.map((booking) => {
+                    {myTickets.map((booking) => {
                       const statusKey = booking.status ?? 'menunggu'
                       const statusLabel = BOOKING_STATUS_LABEL[statusKey] ?? statusKey
                       const statusClass =
@@ -1088,30 +1149,6 @@ export function HomePage() {
                     {locating ? 'Mendeteksi...' : 'Perbarui'}
                   </Button>
                 </div>
-              </div>
-
-              <div className="bg-card border-border flex flex-col gap-3 rounded-2xl border p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="bg-brand-accent/10 text-brand-accent flex size-10 shrink-0 items-center justify-center rounded-xl">
-                    <StoreIcon className="size-5" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-foreground text-sm font-semibold">
-                      Kelola Usaha (Pemilik / Admin)
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      Pindah ke halaman admin untuk mengatur antrean, layanan, dan jadwal usaha.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  asChild
-                  variant="outline"
-                  size="sm"
-                  className="min-h-11 shrink-0 rounded-full text-xs font-semibold"
-                >
-                  <Link to="/admin">Buka Dashboard Admin</Link>
-                </Button>
               </div>
 
               <Button

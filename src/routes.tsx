@@ -16,6 +16,9 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 const LandingPage = lazy(() =>
   import('@/pages/LandingPage').then((m) => ({ default: m.LandingPage })),
 )
+const PartnerRegisterPage = lazy(() =>
+  import('@/features/partnerRegister').then((m) => ({ default: m.PartnerRegisterPage })),
+)
 const AdminDashboardPage = lazy(() =>
   import('@/features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
 )
@@ -133,10 +136,13 @@ export function AppRoutes() {
         <Route path="/" element={<HomePage />} />
         <Route path="/landing" element={<LandingPage />} />
         <Route path="/tentang" element={<LandingPage />} />
+        <Route path="/mitra/daftar" element={<PartnerRegisterPage />} />
+        <Route path="/admin/register" element={<PartnerRegisterPage />} />
         <Route path="/login" element={<CustomerLoginPage />} />
         <Route path="/register" element={<CustomerRegisterPage />} />
         <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
         <Route path="/ticket/:kode" element={<TicketRoute />} />
+        <Route path="/tiket/:kode" element={<TicketRoute />} />
 
         <Route path="/admin/login" element={<LoginPage />} />
         <Route path="/admin" element={<RequireAuth />}>

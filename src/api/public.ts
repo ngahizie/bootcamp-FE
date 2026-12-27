@@ -52,6 +52,16 @@ export function getTicketByCode(kodeBooking: string): Promise<Ticket> {
   return apiRequest<Ticket>(`/bookings/${encodeURIComponent(kodeBooking)}`)
 }
 
-export function getCustomerBookings(): Promise<CustomerBookingItem[]> {
-  return apiRequest<CustomerBookingItem[]>('/public/customers/bookings')
+export async function getCustomerBookings(): Promise<CustomerBookingItem[]> {
+  const payload = await apiRequest<
+    CustomerBookingItem[] | { bookings?: CustomerBookingItem[] | null }
+  >('/public/customers/bookings')
+
+  if (Array.isArray(payload)) {
+    return payload
+  }
+  if (payload && Array.isArray(payload.bookings)) {
+    return payload.bookings
+  }
+  return []
 }

@@ -1806,6 +1806,250 @@ export const handlers = [
     return ok({ message: 'Berhasil keluar' })
   }),
 
+  // POST /api/v1/auth/register — Registrasi mitra/pemilik usaha baru (multi-layer quiz)
+  http.post('*/api/v1/auth/register', async ({ request }) => {
+    await maybeDelay()
+    const parsed = await parseJsonBody(request)
+    if (!parsed.ok) {
+      return parsed.response
+    }
+
+    const email =
+      typeof parsed.data.email === 'string' ? parsed.data.email.trim().toLowerCase() : ''
+    const password = typeof parsed.data.password === 'string' ? parsed.data.password : ''
+    const namaUsaha =
+      typeof parsed.data.nama_usaha === 'string' ? parsed.data.nama_usaha.trim() : ''
+    const slug = typeof parsed.data.slug === 'string' ? parsed.data.slug.trim().toLowerCase() : ''
+    const category =
+      parsed.data.category === 'fashion-style' ||
+      parsed.data.category === 'health' ||
+      parsed.data.category === 'restaurant-cafe'
+        ? parsed.data.category
+        : null
+    const bookingMode = category === 'restaurant-cafe' ? 'table_capacity' : 'time_slot'
+    const deskripsi = typeof parsed.data.deskripsi === 'string' ? parsed.data.deskripsi.trim() : ''
+    const alamat = typeof parsed.data.alamat === 'string' ? parsed.data.alamat.trim() : ''
+    const rawGmaps = parsed.data.link_gmaps
+    const linkGmaps =
+      rawGmaps === null || rawGmaps === undefined || rawGmaps === ''
+        ? null
+        : typeof rawGmaps === 'string'
+          ? rawGmaps.trim()
+          : null
+    const rawWa = typeof parsed.data.no_wa === 'string' ? parsed.data.no_wa : ''
+    const jamBuka = typeof parsed.data.jam_buka === 'string' ? parsed.data.jam_buka.trim() : ''
+    const jamTutup = typeof parsed.data.jam_tutup === 'string' ? parsed.data.jam_tutup.trim() : ''
+    const istirahatMulai =
+      parsed.data.jam_istirahat_mulai === null ||
+      parsed.data.jam_istirahat_mulai === undefined ||
+      parsed.data.jam_istirahat_mulai === ''
+        ? null
+        : typeof parsed.data.jam_istirahat_mulai === 'string'
+          ? parsed.data.jam_istirahat_mulai.trim()
+          : null
+    const istirahatSelesai =
+      parsed.data.jam_istirahat_selesai === null ||
+      parsed.data.jam_istirahat_selesai === undefined ||
+      parsed.data.jam_istirahat_selesai === ''
+        ? null
+        : typeof parsed.data.jam_istirahat_selesai === 'string'
+          ? parsed.data.jam_istirahat_selesai.trim()
+          : null
+    const hariLiburRutin = Array.isArray(parsed.data.hari_libur_rutin)
+      ? parsed.data.hari_libur_rutin
+      : []
+    const firstServiceRaw =
+      parsed.data.first_service && typeof parsed.data.first_service === 'object'
+        ? (parsed.data.first_service as Record<string, unknown>)
+        : null
+
+    if (!category) {
+      return fail(400, 'VALIDATION_ERROR', 'Bidang usaha tidak valid')
+    }
+    if (namaUsaha.length < 2 || namaUsaha.length > 150) {
+      return fail(400, 'VALIDATION_ERROR', 'Nama usaha harus 2 sampai 150 karakter')
+    }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 80) {
+      return fail(
+        400,
+        'VALIDATION_ERROR',
+        'Tautan usaha hanya boleh huruf kecil, angka, dan tanda hubung',
+      )
+    }
+    if (!alamat) {
+      return fail(400, 'VALIDATION_ERROR', 'Alamat usaha wajib diisi')
+    }
+    if (linkGmaps !== null && !isValidGmapsUrl(linkGmaps)) {
+      return fail(
+        400,
+        'VALIDATION_ERROR',
+        'Link Google Maps harus memakai https:// dan host resmi Google Maps',
+      )
+    }
+    const normalizedWa = normalizeWa(rawWa)
+    if (!normalizedWa) {
+      return fail(400, 'VALIDATION_ERROR', 'Nomor WhatsApp usaha tidak valid')
+    }
+    const openMin = timeToMinutes(jamBuka)
+    const closeMin = timeToMinutes(jamTutup)
+    if (openMin === null || closeMin === null || closeMin <= openMin) {
+      return fail(400, 'VALIDATION_ERROR', 'Jam buka harus lebih kecil dari jam tutup')
+    }
+    if ((istirahatMulai === null) !== (istirahatSelesai === null)) {
+      return fail(400, 'VALIDATION_ERROR', 'Jam istirahat mulai dan selesai harus diisi keduanya')
+    }
+    if (istirahatMulai !== null && istirahatSelesai !== null) {
+      const breakStart = timeToMinutes(istirahatMulai)
+      const breakEnd = timeToMinutes(istirahatSelesai)
+      if (
+        breakStart === null ||
+        breakEnd === null ||
+        breakStart < openMin ||
+        breakEnd <= breakStart ||
+        breakEnd > closeMin
+      ) {
+        return fail(
+          400,
+          'VALIDATION_ERROR',
+          'Jam istirahat harus berada di dalam jam buka dan tutup',
+        )
+      }
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return fail(400, 'VALIDATION_ERROR', 'Format email pemilik tidak valid')
+    }
+    if (password.length < 8) {
+      return fail(400, 'VALIDATION_ERROR', 'Kata sandi minimal 8 karakter')
+    }
+    if (!firstServiceRaw) {
+      return fail(400, 'VALIDATION_ERROR', 'Layanan atau area meja pertama wajib diisi')
+    }
+
+    const serviceName =
+      typeof firstServiceRaw.nama_layanan === 'string' ? firstServiceRaw.nama_layanan.trim() : ''
+    const servicePrice = Number(firstServiceRaw.harga ?? 0)
+    const serviceDuration = Number(
+      firstServiceRaw.durasi_menit ?? (bookingMode === 'table_capacity' ? 60 : 30),
+    )
+    const totalTables =
+      bookingMode === 'table_capacity' ? Number(firstServiceRaw.total_tables ?? 0) : undefined
+    const maxGuests =
+      bookingMode === 'table_capacity' ? Number(firstServiceRaw.max_guests ?? 0) : null
+
+    if (serviceName.length < 1 || serviceName.length > 120) {
+      return fail(400, 'VALIDATION_ERROR', 'Nama layanan pertama wajib diisi')
+    }
+    if (!Number.isInteger(servicePrice) || servicePrice < 0 || servicePrice > 100_000_000) {
+      return fail(400, 'VALIDATION_ERROR', 'Harga layanan harus bilangan bulat 0 sampai 100000000')
+    }
+    if (
+      !Number.isInteger(serviceDuration) ||
+      serviceDuration < 5 ||
+      serviceDuration > 480 ||
+      serviceDuration % 5 !== 0
+    ) {
+      return fail(400, 'VALIDATION_ERROR', 'Durasi layanan harus 5 sampai 480 menit kelipatan 5')
+    }
+    if (bookingMode === 'table_capacity') {
+      if (!Number.isInteger(totalTables) || (totalTables ?? 0) < 1) {
+        return fail(400, 'VALIDATION_ERROR', 'Jumlah meja minimal 1')
+      }
+      if (!Number.isInteger(maxGuests) || (maxGuests ?? 0) < 1) {
+        return fail(400, 'VALIDATION_ERROR', 'Kapasitas tamu per meja minimal 1')
+      }
+    }
+
+    const db = getDb()
+    if (db.users.some((item) => item.email.toLowerCase() === email)) {
+      return fail(409, 'VALIDATION_ERROR', 'Email sudah terdaftar sebagai akun mitra.')
+    }
+    if (db.businesses.some((item) => item.slug.toLowerCase() === slug)) {
+      return fail(
+        409,
+        'VALIDATION_ERROR',
+        'Alamat tautan usaha sudah dipakai. Gunakan nama tautan lain.',
+      )
+    }
+
+    const nowIso = formatIsoWib()
+    const businessId = generateId()
+    const serviceId = generateId()
+    const userId = generateId()
+
+    const newBusiness: Business = {
+      id: businessId,
+      slug,
+      nama_usaha: namaUsaha,
+      deskripsi,
+      alamat,
+      link_gmaps: linkGmaps,
+      no_wa: normalizedWa,
+      jam_buka: jamBuka,
+      jam_tutup: jamTutup,
+      jam_istirahat_mulai: istirahatMulai,
+      jam_istirahat_selesai: istirahatSelesai,
+      hari_libur_rutin: Array.from(
+        new Set(
+          (hariLiburRutin as number[]).filter(
+            (day) => Number.isInteger(day) && day >= 0 && day <= 6,
+          ),
+        ),
+      ).sort((a, b) => a - b),
+      tanggal_libur_khusus: [],
+      enable_staff_selection: false,
+      timezone: 'Asia/Jakarta',
+      category,
+      booking_mode: bookingMode,
+      status_toko: 'open',
+      tutup_sampai_tanggal: null,
+    }
+
+    const newService: MockService = {
+      id: serviceId,
+      business_id: businessId,
+      nama_layanan: serviceName,
+      harga: servicePrice,
+      durasi_menit: serviceDuration,
+      is_active: true,
+      ...(bookingMode === 'table_capacity'
+        ? { total_tables: totalTables, max_guests: maxGuests }
+        : {}),
+      created_at: nowIso,
+      updated_at: nowIso,
+    }
+
+    const newUser = {
+      id: userId,
+      business_id: businessId,
+      email,
+      password,
+    }
+
+    db.businesses.push(newBusiness)
+    db.services.push(newService)
+    db.users.push(newUser)
+    db.session = {
+      user_id: userId,
+      business_id: businessId,
+      expires_at: new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString(),
+    }
+    saveDb(db)
+
+    return ok(
+      {
+        user: {
+          id: userId,
+          email,
+          business_id: businessId,
+          nama_usaha: namaUsaha,
+        },
+        business: newBusiness,
+        expires_in: SESSION_TTL_SECONDS,
+      },
+      201,
+    )
+  }),
+
   // GET /api/v1/public/customers/bookings — Riwayat aktivitas antrean pelanggan (FE-34 / BE-28)
   http.get('*/api/v1/public/customers/bookings', async () => {
     await maybeDelay()
