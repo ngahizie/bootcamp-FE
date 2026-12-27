@@ -41,17 +41,16 @@ import {
   type UmkmCategoryFilter,
   type UmkmSortOption,
 } from '@/data/umkmDirectory'
+import type { CustomerProfile } from '@/api'
 import { formatDurasi, formatRupiah } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { useOptionalCustomerAuth } from '@/features/customerAuth'
+import {
+  readCustomerSession,
+  saveCustomerSession,
+  useOptionalCustomerAuth,
+} from '@/features/customerAuth'
 
 type CustomerTab = 'home' | 'tiket' | 'aktivitas' | 'akun'
-
-interface CustomerProfile {
-  nama: string
-  email: string
-  telepon: string
-}
 
 interface LocalBookingItem {
   id: string
@@ -59,47 +58,6 @@ interface LocalBookingItem {
   nama_pelanggan?: string
   status?: string
   waktu_mulai?: string
-}
-
-const CUSTOMER_SESSION_KEY = 'siram_customer_session_v1'
-
-function readCustomerSession(): CustomerProfile | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = window.localStorage.getItem(CUSTOMER_SESSION_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<CustomerProfile>
-    if (
-      typeof parsed.nama === 'string' &&
-      parsed.nama.trim() &&
-      typeof parsed.email === 'string' &&
-      parsed.email.trim() &&
-      typeof parsed.telepon === 'string' &&
-      parsed.telepon.trim()
-    ) {
-      return {
-        nama: parsed.nama.trim(),
-        email: parsed.email.trim(),
-        telepon: parsed.telepon.trim(),
-      }
-    }
-    return null
-  } catch {
-    return null
-  }
-}
-
-function saveCustomerSession(profile: CustomerProfile | null) {
-  if (typeof window === 'undefined') return
-  try {
-    if (profile) {
-      window.localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(profile))
-    } else {
-      window.localStorage.removeItem(CUSTOMER_SESSION_KEY)
-    }
-  } catch {
-    // Abaikan jika storage tidak tersedia
-  }
 }
 
 function getInitials(nama: string): string {
@@ -129,10 +87,16 @@ export function HomePage() {
     readCustomerSession(),
   )
   const customerUser = customerAuth ? customerAuth.customer : fallbackCustomer
+  const needsOnboarding = Boolean(
+    customerUser && (customerUser.needs_profile_completion || !customerUser.telepon.trim()),
+  )
   const [loginModalOpen, setLoginModalOpen] = useState(false)
+  const [dismissedOnboarding, setDismissedOnboarding] = useState(false)
   const [loginNama, setLoginNama] = useState('')
   const [loginEmail, setLoginEmail] = useState('')
   const [loginTelepon, setLoginTelepon] = useState('')
+  const [loginKota, setLoginKota] = useState('')
+  const [profileEdited, setProfileEdited] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<UmkmCategoryFilter>('all')
   const [sortBy, setSortBy] = useState<UmkmSortOption>('nearest')
@@ -141,37 +105,71 @@ export function HomePage() {
   const [ticketCodeInput, setTicketCodeInput] = useState('')
   const localBookings = useMemo(() => readLocalBookings(), [])
 
+  const isProfileDialogOpen = loginModalOpen || (needsOnboarding && !dismissedOnboarding)
+  const effectiveNama = profileEdited ? loginNama : (customerUser?.nama ?? '')
+  const effectiveEmail = profileEdited ? loginEmail : (customerUser?.email ?? '')
+  const effectiveTelepon = profileEdited ? loginTelepon : (customerUser?.telepon ?? '')
+  const effectiveKota = profileEdited ? loginKota : (customerUser?.kota ?? '')
+
   const openLoginModal = () => {
     setLoginNama(customerUser?.nama ?? '')
     setLoginEmail(customerUser?.email ?? '')
     setLoginTelepon(customerUser?.telepon ?? '')
+    setLoginKota(customerUser?.kota ?? '')
+    setProfileEdited(true)
     setLoginModalOpen(true)
+  }
+
+  const handleProfileDialogOpenChange = (open: boolean) => {
+    setLoginModalOpen(open)
+    if (!open) {
+      setProfileEdited(false)
+      if (needsOnboarding) {
+        setDismissedOnboarding(true)
+      }
+    }
   }
 
   const handleCustomerLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const nama = loginNama.trim()
-    const email = loginEmail.trim()
-    const telepon = loginTelepon.trim()
+    const nama = effectiveNama.trim()
+    const email = effectiveEmail.trim()
+    const telepon = effectiveTelepon.trim()
+    const kota = effectiveKota.trim() || undefined
     if (!nama || !email || !telepon) {
       toast.error('Nama, email, dan nomor telepon wajib diisi.')
       return
     }
     if (customerAuth && customerUser) {
       try {
-        await customerAuth.updateProfile({ nama, email, telepon })
+        await customerAuth.updateProfile({ nama, email, telepon, kota })
         setLoginModalOpen(false)
-        toast.success('Profil pelanggan diperbarui.')
+        setDismissedOnboarding(false)
+        setProfileEdited(false)
+        toast.success(
+          needsOnboarding ? 'Data akun berhasil dilengkapi!' : 'Profil pelanggan diperbarui.',
+        )
         return
       } catch {
         // Fallback ke sesi lokal jika API belum tersedia
       }
     }
-    const profile: CustomerProfile = { nama, email, telepon }
+    const profile: CustomerProfile = {
+      ...customerUser,
+      id: customerUser?.id ?? 'cust-local',
+      nama,
+      email,
+      telepon,
+      kota,
+      is_new_user: false,
+      needs_profile_completion: false,
+    }
     setFallbackCustomer(profile)
     saveCustomerSession(profile)
     setLoginModalOpen(false)
-    toast.success(`Selamat datang, ${nama}!`)
+    setDismissedOnboarding(false)
+    setProfileEdited(false)
+    toast.success(needsOnboarding ? 'Data akun berhasil dilengkapi!' : `Selamat datang, ${nama}!`)
   }
 
   const handleCustomerLogout = () => {
@@ -796,10 +794,25 @@ export function HomePage() {
                   <div className="min-w-0 flex-1">
                     <p className="text-muted-foreground text-xs">Nomor Telepon</p>
                     <p className="text-foreground truncate text-sm font-semibold tabular-nums">
-                      {customerUser.telepon}
+                      {customerUser.telepon || 'Belum diisi'}
                     </p>
                   </div>
                 </div>
+
+                {customerUser.kota ? (
+                  <div className="flex items-center gap-3 p-4">
+                    <MapPinIcon
+                      className="text-muted-foreground size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-muted-foreground text-xs">Kota / Domisili</p>
+                      <p className="text-foreground truncate text-sm font-semibold">
+                        {customerUser.kota}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="flex min-w-0 items-center gap-3">
@@ -839,16 +852,21 @@ export function HomePage() {
         ) : null}
       </main>
 
-      {/* Dialog Masuk / Profil Pelanggan */}
-      <Dialog open={loginModalOpen} onOpenChange={setLoginModalOpen}>
+      {/* Dialog Masuk / Lengkapi & Ubah Profil Pelanggan */}
+      <Dialog open={isProfileDialogOpen} onOpenChange={handleProfileDialogOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {customerUser ? 'Perbarui Profil Pelanggan' : 'Masuk Akun Pelanggan'}
+              {needsOnboarding
+                ? 'Lengkapi Data Akun Google'
+                : customerUser
+                  ? 'Perbarui Profil Pelanggan'
+                  : 'Masuk Akun Pelanggan'}
             </DialogTitle>
             <DialogDescription>
-              Lengkapi nama, email, dan nomor telepon Anda untuk mengakses aktivitas antrean dan
-              profil akun.
+              {needsOnboarding
+                ? 'Jawab beberapa pertanyaan singkat berikut untuk melengkapi profil Anda sebelum melakukan reservasi.'
+                : 'Lengkapi nama, email, dan nomor telepon Anda untuk mengakses aktivitas antrean dan profil akun.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -867,8 +885,16 @@ export function HomePage() {
                 type="text"
                 required
                 placeholder="Contoh: Budi Santoso"
-                value={loginNama}
-                onChange={(event) => setLoginNama(event.target.value)}
+                value={effectiveNama}
+                onChange={(event) => {
+                  if (!profileEdited) {
+                    setLoginEmail(customerUser?.email ?? '')
+                    setLoginTelepon(customerUser?.telepon ?? '')
+                    setLoginKota(customerUser?.kota ?? '')
+                    setProfileEdited(true)
+                  }
+                  setLoginNama(event.target.value)
+                }}
                 className="min-h-10"
               />
             </div>
@@ -881,9 +907,18 @@ export function HomePage() {
                 id="customer-login-email"
                 type="email"
                 required
+                readOnly={needsOnboarding}
                 placeholder="budi@email.com"
-                value={loginEmail}
-                onChange={(event) => setLoginEmail(event.target.value)}
+                value={effectiveEmail}
+                onChange={(event) => {
+                  if (!profileEdited) {
+                    setLoginNama(customerUser?.nama ?? '')
+                    setLoginTelepon(customerUser?.telepon ?? '')
+                    setLoginKota(customerUser?.kota ?? '')
+                    setProfileEdited(true)
+                  }
+                  setLoginEmail(event.target.value)
+                }}
                 className="min-h-10"
               />
             </div>
@@ -893,15 +928,45 @@ export function HomePage() {
                 htmlFor="customer-login-telepon"
                 className="text-foreground text-xs font-medium"
               >
-                Nomor Telepon
+                Nomor Telepon / WhatsApp
               </label>
               <Input
                 id="customer-login-telepon"
                 type="tel"
                 required
                 placeholder="081234567890"
-                value={loginTelepon}
-                onChange={(event) => setLoginTelepon(event.target.value)}
+                value={effectiveTelepon}
+                onChange={(event) => {
+                  if (!profileEdited) {
+                    setLoginNama(customerUser?.nama ?? '')
+                    setLoginEmail(customerUser?.email ?? '')
+                    setLoginKota(customerUser?.kota ?? '')
+                    setProfileEdited(true)
+                  }
+                  setLoginTelepon(event.target.value)
+                }}
+                className="min-h-10"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="customer-login-kota" className="text-foreground text-xs font-medium">
+                Kota / Area Domisili
+              </label>
+              <Input
+                id="customer-login-kota"
+                type="text"
+                placeholder="Contoh: Bandung"
+                value={effectiveKota}
+                onChange={(event) => {
+                  if (!profileEdited) {
+                    setLoginNama(customerUser?.nama ?? '')
+                    setLoginEmail(customerUser?.email ?? '')
+                    setLoginTelepon(customerUser?.telepon ?? '')
+                    setProfileEdited(true)
+                  }
+                  setLoginKota(event.target.value)
+                }}
                 className="min-h-10"
               />
             </div>
@@ -910,7 +975,7 @@ export function HomePage() {
               type="submit"
               className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 w-full rounded-full font-semibold"
             >
-              {customerUser ? 'Simpan Profil' : 'Masuk'}
+              {needsOnboarding ? 'Simpan & Lanjutkan' : customerUser ? 'Simpan Profil' : 'Masuk'}
             </Button>
           </form>
         </DialogContent>

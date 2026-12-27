@@ -1228,12 +1228,47 @@ export const handlers = [
       return fail(400, 'VALIDATION_ERROR', 'Kode otorisasi Google tidak valid')
     }
 
-    const profile = {
+    const accounts = readMockCustomers()
+    const existing = accounts.find((acc) => acc.email.toLowerCase() === 'andi.pratama@gmail.com')
+
+    if (existing && !existing.needs_profile_completion && existing.telepon.trim()) {
+      const profile = {
+        id: existing.id,
+        nama: existing.nama,
+        email: existing.email,
+        telepon: existing.telepon,
+        kota: existing.kota,
+        provider: 'google' as const,
+        is_new_user: false,
+        needs_profile_completion: false,
+      }
+      saveMockCustomerSession(profile)
+      return ok({ customer: profile })
+    }
+
+    const newGoogleAccount: MockCustomerAccount = existing ?? {
       id: 'cust-google-1',
       nama: 'Andi Pratama',
       email: 'andi.pratama@gmail.com',
-      telepon: '081298765432',
+      telepon: '',
+      password: '',
+      provider: 'google',
+      needs_profile_completion: true,
+    }
+    if (!existing) {
+      accounts.push(newGoogleAccount)
+      saveMockCustomers(accounts)
+    }
+
+    const profile = {
+      id: newGoogleAccount.id,
+      nama: newGoogleAccount.nama,
+      email: newGoogleAccount.email,
+      telepon: newGoogleAccount.telepon,
+      kota: newGoogleAccount.kota,
       provider: 'google' as const,
+      is_new_user: true,
+      needs_profile_completion: true,
     }
     saveMockCustomerSession(profile)
     return ok({ customer: profile })
@@ -1259,16 +1294,39 @@ export const handlers = [
       nama?: string
       email?: string
       telepon?: string
+      kota?: string
     } | null
     const nama = body?.nama?.trim() ?? ''
     const email = body?.email?.trim().toLowerCase() ?? ''
     const telepon = body?.telepon?.trim() ?? ''
+    const kota = body?.kota?.trim() || undefined
 
     if (!nama || !email || !telepon) {
       return fail(400, 'VALIDATION_ERROR', 'Nama, email, dan nomor telepon wajib diisi')
     }
 
-    const updated = { ...session, nama, email, telepon }
+    const updated = {
+      ...session,
+      nama,
+      email,
+      telepon,
+      kota,
+      is_new_user: false,
+      needs_profile_completion: false,
+    }
+    const accounts = readMockCustomers()
+    const idx = accounts.findIndex((acc) => acc.id === session.id || acc.email === session.email)
+    if (idx >= 0) {
+      accounts[idx] = {
+        ...accounts[idx],
+        nama,
+        email,
+        telepon,
+        kota,
+        needs_profile_completion: false,
+      }
+      saveMockCustomers(accounts)
+    }
     saveMockCustomerSession(updated)
     return ok({ customer: updated })
   }),
@@ -1285,8 +1343,10 @@ interface MockCustomerAccount {
   nama: string
   email: string
   telepon: string
+  kota?: string
   password: string
   provider: 'local' | 'google'
+  needs_profile_completion?: boolean
 }
 
 const MOCK_CUSTOMER_ACCOUNTS_KEY = 'siram_mock_customers_v1'

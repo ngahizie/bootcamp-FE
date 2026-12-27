@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, EyeIcon, EyeOffIcon, Loader2Icon } from 'lucide-react'
+import { EyeIcon, EyeOffIcon, Loader2Icon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -8,7 +8,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useCustomerAuth } from './CustomerAuthContext'
-import { GoogleSignInButton } from './GoogleSignInButton'
 
 export function CustomerRegisterPage() {
   const navigate = useNavigate()
@@ -62,15 +61,7 @@ export function CustomerRegisterPage() {
 
   return (
     <div className="bg-background text-foreground flex min-h-svh flex-col items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md space-y-4">
-        <Link
-          to="/"
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
-        >
-          <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-          Kembali ke Beranda SIRAM
-        </Link>
-
+      <div className="w-full max-w-md">
         <Card className="border-border rounded-3xl shadow-xs">
           <CardHeader className="space-y-1.5 text-center">
             <div className="bg-brand-accent text-brand-accent-foreground mx-auto mb-1 flex size-11 items-center justify-center rounded-2xl text-base font-extrabold shadow-xs">
@@ -83,16 +74,6 @@ export function CustomerRegisterPage() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <GoogleSignInButton label="Daftar dengan Google" disabled={isLoading} />
-
-            <div className="relative flex items-center py-1">
-              <div className="border-border flex-grow border-t" />
-              <span className="text-muted-foreground mx-3 shrink-0 text-[11px] font-medium uppercase">
-                atau daftar manual
-              </span>
-              <div className="border-border flex-grow border-t" />
-            </div>
-
             <form
               onSubmit={(event) => {
                 void handleSubmit(event)

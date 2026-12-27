@@ -26,6 +26,7 @@ function renderCustomerAuthRoute(initialEntry: string) {
       <CustomerAuthProvider>
         <Routes>
           <Route path="/" element={<div data-testid="home-screen">Beranda</div>} />
+          <Route path="/admin" element={<div data-testid="admin-screen">Dashboard Admin</div>} />
           <Route path="/login" element={<CustomerLoginPage />} />
           <Route path="/register" element={<CustomerRegisterPage />} />
           <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
@@ -101,7 +102,41 @@ describe('CustomerAuth', () => {
     )
   })
 
-  it('memvalidasi form registrasi dan mendaftarkan pelanggan baru', async () => {
+  it('mengarahkan akun owner ke dashboard toko (/admin) saat login di /login', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api, 'loginCustomer').mockRejectedValue(
+      new api.ApiError({
+        status: 401,
+        code: 'UNAUTHORIZED',
+        message: 'Email/nomor telepon atau password salah',
+      }),
+    )
+    vi.spyOn(api, 'loginAdmin').mockResolvedValue({
+      user: {
+        id: 'owner-1',
+        email: 'owner@pangkasrapi.test',
+        business_id: 'biz-1',
+        nama_usaha: 'Pangkas Rapi Studio',
+      },
+      expires_in: 86400,
+    })
+
+    renderCustomerAuthRoute('/login')
+
+    await user.type(screen.getByLabelText(/email atau nomor telepon/i), 'owner@pangkasrapi.test')
+    await user.type(screen.getByLabelText(/^password$/i), 'demo12345')
+    await user.click(screen.getByRole('button', { name: /^masuk$/i }))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location-display')).toHaveTextContent('/admin')
+    })
+    expect(api.loginAdmin).toHaveBeenCalledWith({
+      email: 'owner@pangkasrapi.test',
+      password: 'demo12345',
+    })
+  })
+
+  it('memvalidasi form registrasi, tanpa tombol Google dan tanpa kembali ke beranda, lalu mendaftarkan pelanggan baru', async () => {
     const user = userEvent.setup()
     vi.spyOn(api, 'registerCustomer').mockResolvedValue({
       customer: {
@@ -114,6 +149,9 @@ describe('CustomerAuth', () => {
     })
 
     renderCustomerAuthRoute('/register')
+
+    expect(screen.queryByRole('button', { name: /google/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /kembali ke beranda/i })).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText(/nama lengkap/i), 'Siti Aminah')
     await user.type(screen.getByLabelText(/^email$/i), 'siti@example.com')

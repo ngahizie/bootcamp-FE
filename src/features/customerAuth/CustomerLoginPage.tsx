@@ -1,22 +1,26 @@
 import { ArrowLeftIcon, EyeIcon, EyeOffIcon, Loader2Icon } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useContext, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { getFriendlyErrorMessage } from '@/api'
+import { getFriendlyErrorMessage, isApiError, loginAdmin } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { AuthContext } from '@/features/auth'
 import { useCustomerAuth } from './CustomerAuthContext'
 import { GoogleSignInButton } from './GoogleSignInButton'
 
 export function CustomerLoginPage() {
   const navigate = useNavigate()
-  const { login, isLoading } = useCustomerAuth()
+  const adminAuth = useContext(AuthContext)
+  const { login, isLoading: isCustomerLoading } = useCustomerAuth()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [isOwnerSubmitting, setIsOwnerSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const isLoading = isCustomerLoading || isOwnerSubmitting
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -36,8 +40,29 @@ export function CustomerLoginPage() {
       const customer = await login({ identifier: trimmedIdentifier, password })
       toast.success(`Selamat datang kembali, ${customer.nama}!`)
       void navigate('/', { replace: true })
-    } catch (error) {
-      setErrorMsg(getFriendlyErrorMessage(error))
+    } catch (customerError) {
+      const canTryOwnerLogin =
+        trimmedIdentifier.includes('@') &&
+        isApiError(customerError) &&
+        (customerError.status === 401 || customerError.status === 404)
+
+      if (canTryOwnerLogin) {
+        setIsOwnerSubmitting(true)
+        try {
+          const ownerRes = adminAuth
+            ? await adminAuth.login({ email: trimmedIdentifier, password })
+            : await loginAdmin({ email: trimmedIdentifier, password })
+          toast.success(`Selamat datang, ${ownerRes.user.nama_usaha}!`)
+          void navigate('/admin', { replace: true })
+          return
+        } catch {
+          // Lanjutkan tampilkan pesan error login
+        } finally {
+          setIsOwnerSubmitting(false)
+        }
+      }
+
+      setErrorMsg(getFriendlyErrorMessage(customerError))
     }
   }
 

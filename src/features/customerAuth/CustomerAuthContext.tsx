@@ -26,15 +26,17 @@ export function readCustomerSession(): CustomerProfile | null {
       parsed.nama.trim() &&
       typeof parsed.email === 'string' &&
       parsed.email.trim() &&
-      typeof parsed.telepon === 'string' &&
-      parsed.telepon.trim()
+      typeof parsed.telepon === 'string'
     ) {
       return {
         id: typeof parsed.id === 'string' && parsed.id ? parsed.id : 'cust-local',
         nama: parsed.nama.trim(),
         email: parsed.email.trim(),
         telepon: parsed.telepon.trim(),
+        kota: typeof parsed.kota === 'string' ? parsed.kota.trim() : undefined,
         provider: parsed.provider === 'google' ? 'google' : 'local',
+        is_new_user: Boolean(parsed.is_new_user),
+        needs_profile_completion: Boolean(parsed.needs_profile_completion),
       }
     }
     return null
@@ -137,9 +139,14 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true)
     try {
       const res = await updateCustomerProfile(payload)
-      setCustomer(res.customer)
-      saveCustomerSession(res.customer)
-      return res.customer
+      const completed: CustomerProfile = {
+        ...res.customer,
+        is_new_user: false,
+        needs_profile_completion: false,
+      }
+      setCustomer(completed)
+      saveCustomerSession(completed)
+      return completed
     } finally {
       setIsLoading(false)
     }

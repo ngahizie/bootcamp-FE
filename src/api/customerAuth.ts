@@ -5,7 +5,10 @@ export interface CustomerProfile {
   nama: string
   email: string
   telepon: string
+  kota?: string
   provider?: 'local' | 'google'
+  is_new_user?: boolean
+  needs_profile_completion?: boolean
 }
 
 export interface CustomerLoginRequest {
@@ -29,6 +32,7 @@ export interface CustomerUpdateProfileRequest {
   nama: string
   email: string
   telepon: string
+  kota?: string
 }
 
 export interface CustomerAuthResponse {

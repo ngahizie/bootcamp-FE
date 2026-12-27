@@ -160,4 +160,35 @@ describe('HomePage (Dashboard Pembeli)', () => {
 
     expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-P6Q7R8')
   })
+
+  it('menampilkan popup lengkapi data otomatis saat akun Google baru mendaftar', async () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-google-1',
+        nama: 'Andi Pratama',
+        email: 'andi.pratama@gmail.com',
+        telepon: '',
+        provider: 'google',
+        is_new_user: true,
+        needs_profile_completion: true,
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderHome()
+
+    expect(screen.getByRole('heading', { name: /lengkapi data akun google/i })).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/nomor telepon \/ whatsapp/i), '081298765432')
+    await user.type(screen.getByLabelText(/kota \/ area domisili/i), 'Bandung')
+    await user.click(screen.getByRole('button', { name: /simpan & lanjutkan/i }))
+
+    expect(
+      screen.queryByRole('heading', { name: /lengkapi data akun google/i }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^akun$/i }))
+    expect(screen.getByText('081298765432')).toBeInTheDocument()
+    expect(screen.getByText('Bandung')).toBeInTheDocument()
+  })
 })
