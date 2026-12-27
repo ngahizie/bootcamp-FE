@@ -22,6 +22,7 @@ import { UMKM_DIRECTORY, formatDistanceKm } from '@/data/umkmDirectory'
 import { formatRupiah, formatTanggal } from '@/lib/format'
 import { waMeLink } from '@/lib/phone'
 import { evaluateStoreAvailability } from '@/lib/storeOperational'
+import { isTableCapacityBusiness } from '@/lib/bookingMode'
 import { getNowMinutesWIB, getTodayWIB, getWeekdayFromDateString, timeToMinutes } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { ServiceListCard } from './ServiceListCard'
@@ -540,6 +541,7 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
                   <ServiceListCard
                     key={service.id}
                     service={service}
+                    isTableCapacity={isTableCapacityBusiness(business)}
                     bookingHref={`${bookingBaseUrl}?service=${encodeURIComponent(service.id)}`}
                   />
                 ))}

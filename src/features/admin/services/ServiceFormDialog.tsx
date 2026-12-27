@@ -18,9 +18,13 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { formatDurasi, formatRupiah } from '@/lib/format'
 import {
+  MAX_MAX_GUESTS,
   MAX_SERVICE_DURATION,
   MAX_SERVICE_PRICE,
+  MAX_TOTAL_TABLES,
+  MIN_MAX_GUESTS,
   MIN_SERVICE_DURATION,
+  MIN_TOTAL_TABLES,
   SERVICE_DURATION_STEP,
   serviceFormSchema,
   type ServiceFormValues,
@@ -31,6 +35,7 @@ export interface ServiceFormDialogProps {
   onOpenChange: (open: boolean) => void
   /** Jika terisi, dialog dalam mode edit; jika null/undefined, mode tambah. */
   service: AdminService | null
+  isTableCapacity?: boolean
   isSubmitting: boolean
   onSubmitValues: (values: ServiceFormValues) => Promise<void>
 }
@@ -40,12 +45,15 @@ const VALID_FIELD_NAMES = new Set<keyof ServiceFormValues>([
   'harga',
   'durasi_menit',
   'is_active',
+  'total_tables',
+  'max_guests',
 ])
 
 export function ServiceFormDialog({
   open,
   onOpenChange,
   service,
+  isTableCapacity = false,
   isSubmitting,
   onSubmitValues,
 }: ServiceFormDialogProps) {
@@ -60,6 +68,8 @@ export function ServiceFormDialog({
       harga: service?.harga ?? 0,
       durasi_menit: service?.durasi_menit ?? 30,
       is_active: service?.is_active ?? true,
+      total_tables: service?.total_tables ?? (isTableCapacity ? 5 : null),
+      max_guests: service?.max_guests ?? (isTableCapacity ? 4 : null),
     },
   })
 
@@ -70,8 +80,10 @@ export function ServiceFormDialog({
       harga: service?.harga ?? 0,
       durasi_menit: service?.durasi_menit ?? 30,
       is_active: service?.is_active ?? true,
+      total_tables: service?.total_tables ?? (isTableCapacity ? 5 : null),
+      max_guests: service?.max_guests ?? (isTableCapacity ? 4 : null),
     })
-  }, [open, service, form])
+  }, [open, service, isTableCapacity, form])
 
   const watchedHarga = useWatch({ control: form.control, name: 'harga' })
   const watchedDurasi = useWatch({ control: form.control, name: 'durasi_menit' })
@@ -85,10 +97,23 @@ export function ServiceFormDialog({
 
   const handleSubmit = form.handleSubmit(async (values) => {
     setFormError(null)
+    if (
+      isTableCapacity &&
+      (typeof values.total_tables !== 'number' || Number.isNaN(values.total_tables))
+    ) {
+      form.setError('total_tables', { message: 'Jumlah meja wajib diisi.' })
+      return
+    }
     try {
       await onSubmitValues({
         ...values,
         nama_layanan: values.nama_layanan.trim(),
+        total_tables: isTableCapacity ? (values.total_tables ?? 1) : null,
+        max_guests: isTableCapacity
+          ? typeof values.max_guests === 'number' && !Number.isNaN(values.max_guests)
+            ? values.max_guests
+            : null
+          : null,
       })
       handleOpenChange(false)
     } catch (error) {
@@ -135,11 +160,17 @@ export function ServiceFormDialog({
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="service-nama">Nama Layanan</Label>
+            <Label htmlFor="service-nama">
+              {isTableCapacity ? 'Nama Area / Tipe Meja' : 'Nama Layanan'}
+            </Label>
             <Input
               id="service-nama"
               type="text"
-              placeholder="Contoh: Potong Rambut Reguler"
+              placeholder={
+                isTableCapacity
+                  ? 'Contoh: Area Indoor (Meja 2–4 Orang)'
+                  : 'Contoh: Potong Rambut Reguler'
+              }
               aria-invalid={Boolean(form.formState.errors.nama_layanan)}
               className="min-h-11"
               {...form.register('nama_layanan')}
@@ -204,6 +235,58 @@ export function ServiceFormDialog({
               ) : null}
             </div>
           </div>
+
+          {isTableCapacity ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="service-total-tables">Jumlah Meja</Label>
+                <Input
+                  id="service-total-tables"
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_TOTAL_TABLES}
+                  max={MAX_TOTAL_TABLES}
+                  step={1}
+                  aria-invalid={Boolean(form.formState.errors.total_tables)}
+                  className="min-h-11 tabular-nums"
+                  {...form.register('total_tables', { valueAsNumber: true })}
+                />
+                <p className="text-muted-foreground text-xs">
+                  Total meja yang dapat dipesan paralel.
+                </p>
+                {form.formState.errors.total_tables ? (
+                  <p role="alert" className="text-destructive text-xs">
+                    {form.formState.errors.total_tables.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="service-max-guests">Maks. Tamu per Meja</Label>
+                <Input
+                  id="service-max-guests"
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_MAX_GUESTS}
+                  max={MAX_MAX_GUESTS}
+                  step={1}
+                  aria-invalid={Boolean(form.formState.errors.max_guests)}
+                  className="min-h-11 tabular-nums"
+                  {...form.register('max_guests', {
+                    setValueAs: (v: string) => (v === '' ? null : Number(v)),
+                  })}
+                />
+                <p className="text-muted-foreground text-xs">
+                  Batas tamu saat pelanggan memilih meja ini.
+                </p>
+                {form.formState.errors.max_guests ? (
+                  <p role="alert" className="text-destructive text-xs">
+                    {form.formState.errors.max_guests.message}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
 
           <div className="border-border flex items-center justify-between gap-3 rounded-lg border p-3">
             <div className="space-y-0.5">

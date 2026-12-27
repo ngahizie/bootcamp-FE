@@ -9,6 +9,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   FORBIDDEN: 'Anda tidak memiliki izin untuk melakukan tindakan ini.',
   NOT_FOUND: 'Data yang dicari tidak ditemukan.',
   SLOT_ALREADY_BOOKED: 'Maaf, slot jam ini baru saja terisi. Silakan pilih jam lain.',
+  TABLES_FULL: 'Maaf, seluruh meja untuk layanan ini sudah penuh.',
   PAYLOAD_TOO_LARGE: 'Ukuran data terlalu besar.',
   UNSUPPORTED_MEDIA_TYPE: 'Format permintaan tidak didukung.',
   RATE_LIMITED: 'Terlalu banyak permintaan. Silakan tunggu sebentar dan coba lagi.',
