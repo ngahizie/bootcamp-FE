@@ -22,7 +22,8 @@ import {
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { EmptyState } from '@/components/shared'
+import { getFriendlyErrorMessage } from '@/api'
+import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -35,12 +36,12 @@ import { Input } from '@/components/ui/input'
 import {
   UMKM_CATEGORIES,
   UMKM_DIRECTORY,
-  filterAndSortUmkm,
   formatDistanceKm,
   type Coordinates,
   type UmkmCategoryFilter,
   type UmkmSortOption,
 } from '@/data/umkmDirectory'
+import { usePublicBusinessesQuery } from '@/features/public'
 import { formatDurasi, formatRupiah } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -59,6 +60,22 @@ interface LocalBookingItem {
   status?: string
   waktu_mulai?: string
 }
+
+const DEFAULT_BANDUNG_COORDS: Coordinates = {
+  lat: -6.935,
+  lng: 107.622,
+}
+
+const DEFAULT_FALLBACK_IMAGE =
+  'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=600&q=80'
+
+const CATEGORY_LABEL_MAP: Record<string, string> = {
+  'fashion-style': 'Fashion / Style',
+  health: 'Health',
+  'restaurant-cafe': 'Restaurant / Cafe',
+}
+
+const DIRECTORY_META_BY_SLUG = new Map(UMKM_DIRECTORY.map((item) => [item.slug, item]))
 
 const CUSTOMER_SESSION_KEY = 'siram_customer_session_v1'
 
@@ -167,29 +184,42 @@ export function HomePage() {
     toast.info('Anda telah keluar dari akun pelanggan.')
   }
 
-  const filteredUmkm = useMemo(
-    () =>
-      filterAndSortUmkm(UMKM_DIRECTORY, {
-        query: searchQuery,
-        category: selectedCategory,
-        sortBy,
-        userCoords,
-      }),
-    [searchQuery, selectedCategory, sortBy, userCoords],
+  const effectiveCoords = userCoords ?? DEFAULT_BANDUNG_COORDS
+  const directoryParams = useMemo(
+    () => ({
+      q: searchQuery.trim() || undefined,
+      category: selectedCategory === 'all' ? undefined : selectedCategory,
+      sort: (sortBy === 'rating' ? 'rating' : 'nearest') as 'nearest' | 'rating',
+      lat: effectiveCoords.lat,
+      lng: effectiveCoords.lng,
+    }),
+    [searchQuery, selectedCategory, sortBy, effectiveCoords.lat, effectiveCoords.lng],
   )
 
+  const directoryQuery = usePublicBusinessesQuery(directoryParams)
+  const summaryQuery = usePublicBusinessesQuery({ sort: 'rating' })
+
+  const businesses = useMemo(() => directoryQuery.data?.businesses ?? [], [directoryQuery.data])
+
   const categoryCounts = useMemo(() => {
+    const source = summaryQuery.data?.businesses ?? businesses
     const counts: Record<UmkmCategoryFilter, number> = {
-      all: UMKM_DIRECTORY.length,
+      all: source.length,
       'fashion-style': 0,
       health: 0,
       'restaurant-cafe': 0,
     }
-    for (const item of UMKM_DIRECTORY) {
-      counts[item.category] += 1
+    for (const item of source) {
+      if (
+        item.category === 'fashion-style' ||
+        item.category === 'health' ||
+        item.category === 'restaurant-cafe'
+      ) {
+        counts[item.category] += 1
+      }
     }
     return counts
-  }, [])
+  }, [summaryQuery.data, businesses])
 
   const hasActiveFilters = searchQuery.trim().length > 0 || selectedCategory !== 'all'
 
@@ -461,7 +491,17 @@ export function HomePage() {
               </div>
 
               {/* Daftar Card UMKM ala GrabFood (Horizontal Thumbnail + Verified Check + Badge Hijau) */}
-              {filteredUmkm.length === 0 ? (
+              {directoryQuery.isPending ? (
+                <LoadingSkeleton variant="card" count={6} label="Memuat daftar UMKM..." />
+              ) : directoryQuery.isError ? (
+                <ErrorState
+                  title="Gagal memuat daftar UMKM"
+                  message={getFriendlyErrorMessage(directoryQuery.error)}
+                  onRetry={() => {
+                    void directoryQuery.refetch()
+                  }}
+                />
+              ) : businesses.length === 0 ? (
                 <EmptyState
                   icon={<StoreIcon className="size-6" aria-hidden="true" />}
                   title="Tidak ada UMKM yang cocok"
@@ -479,88 +519,106 @@ export function HomePage() {
                 />
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {filteredUmkm.map((umkm) => (
-                    <article
-                      key={umkm.slug}
-                      data-testid={`umkm-card-${umkm.slug}`}
-                      className="bg-card border-border hover:border-brand-accent/50 group flex gap-3.5 rounded-2xl border p-3 shadow-2xs transition-all hover:shadow-md"
-                    >
-                      {/* Thumbnail Foto Kotak ala GrabFood */}
-                      <Link
-                        to={`/${umkm.slug}`}
-                        aria-hidden="true"
-                        tabIndex={-1}
-                        className="bg-muted relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28"
+                  {businesses.map((umkm) => {
+                    const meta = DIRECTORY_META_BY_SLUG.get(umkm.slug)
+                    const imageUrl = umkm.image_url ?? meta?.imageUrl ?? DEFAULT_FALLBACK_IMAGE
+                    const categoryLabel =
+                      (umkm.category ? CATEGORY_LABEL_MAP[umkm.category] : undefined) ??
+                      meta?.categoryLabel ??
+                      'UMKM Jasa'
+                    const subtitleDetail = meta?.highlights[0] ?? umkm.area ?? umkm.alamat
+                    const accentBadge = meta?.accentBadge ?? umkm.area ?? 'Terverifikasi'
+                    const estimatedDurationMin = meta?.estimatedDurationMin ?? 30
+                    const distanceKm = umkm.distance_km ?? meta?.defaultDistanceKm ?? null
+                    const startingPrice = umkm.starting_price ?? meta?.startingPrice ?? null
+
+                    return (
+                      <article
+                        key={umkm.slug}
+                        data-testid={`umkm-card-${umkm.slug}`}
+                        className="bg-card border-border hover:border-brand-accent/50 group flex gap-3.5 rounded-2xl border p-3 shadow-2xs transition-all hover:shadow-md"
                       >
-                        <img
-                          src={umkm.imageUrl}
-                          alt=""
-                          loading="lazy"
-                          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                        <span className="bg-brand-accent text-brand-accent-foreground absolute top-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold shadow-2xs">
-                          {umkm.accentBadge}
-                        </span>
-                        <span
+                        {/* Thumbnail Foto Kotak ala GrabFood */}
+                        <Link
+                          to={`/${umkm.slug}`}
                           aria-hidden="true"
-                          className="bg-brand-accent text-brand-accent-foreground absolute right-1.5 bottom-1.5 flex size-5 items-center justify-center rounded-full border-2 border-white shadow-2xs"
+                          tabIndex={-1}
+                          className="bg-muted relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28"
                         >
-                          <CheckIcon className="size-3 stroke-[3]" />
-                        </span>
-                      </Link>
-
-                      {/* Detail UMKM */}
-                      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
-                        <div className="space-y-1">
-                          <Link
-                            to={`/${umkm.slug}`}
-                            className="text-foreground group-hover:text-brand-accent line-clamp-1 text-sm leading-snug font-bold transition-colors sm:text-base"
-                          >
-                            {umkm.nama_usaha}
-                          </Link>
-                          <p className="text-muted-foreground line-clamp-1 text-xs">
-                            {umkm.categoryLabel} • {umkm.highlights[0]}
-                          </p>
-
-                          {/* Rating • Durasi • Jarak persis seperti GrabFood */}
-                          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
-                            <span className="text-foreground inline-flex items-center gap-1 font-semibold">
-                              <StarIcon
-                                className="size-3.5 fill-amber-400 text-amber-400"
-                                aria-hidden="true"
-                              />
-                              {umkm.rating.toFixed(1)}
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <ClockIcon className="size-3 shrink-0" aria-hidden="true" />
-                              {formatDurasi(umkm.estimatedDurationMin)}
-                            </span>
-                            <span data-testid={`distance-${umkm.slug}`}>
-                              • {formatDistanceKm(umkm.distanceKm)}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Harga & Aksi Cepat */}
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <span className="text-brand-accent truncate text-xs font-bold tabular-nums">
-                            {umkm.startingPrice === 0
-                              ? 'Gratis'
-                              : `Mulai ${formatRupiah(umkm.startingPrice)}`}
+                          <img
+                            src={imageUrl}
+                            alt=""
+                            loading="lazy"
+                            className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                          <span className="bg-brand-accent text-brand-accent-foreground absolute top-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold shadow-2xs">
+                            {accentBadge}
                           </span>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <Button
-                              asChild
-                              size="sm"
-                              className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 h-8 rounded-full px-3 text-xs font-semibold"
+                          <span
+                            aria-hidden="true"
+                            className="bg-brand-accent text-brand-accent-foreground absolute right-1.5 bottom-1.5 flex size-5 items-center justify-center rounded-full border-2 border-white shadow-2xs"
+                          >
+                            <CheckIcon className="size-3 stroke-[3]" />
+                          </span>
+                        </Link>
+
+                        {/* Detail UMKM */}
+                        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+                          <div className="space-y-1">
+                            <Link
+                              to={`/${umkm.slug}`}
+                              className="text-foreground group-hover:text-brand-accent line-clamp-1 text-sm leading-snug font-bold transition-colors sm:text-base"
                             >
-                              <Link to={`/${umkm.slug}/book`}>Booking</Link>
-                            </Button>
+                              {umkm.nama_usaha}
+                            </Link>
+                            <p className="text-muted-foreground line-clamp-1 text-xs">
+                              {categoryLabel} • {subtitleDetail}
+                            </p>
+
+                            {/* Rating • Durasi • Jarak persis seperti GrabFood */}
+                            <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
+                              <span className="text-foreground inline-flex items-center gap-1 font-semibold">
+                                <StarIcon
+                                  className="size-3.5 fill-amber-400 text-amber-400"
+                                  aria-hidden="true"
+                                />
+                                {umkm.rating.toFixed(1)}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <ClockIcon className="size-3 shrink-0" aria-hidden="true" />
+                                {formatDurasi(estimatedDurationMin)}
+                              </span>
+                              {distanceKm !== null ? (
+                                <span data-testid={`distance-${umkm.slug}`}>
+                                  • {formatDistanceKm(distanceKm)}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          {/* Harga & Aksi Cepat */}
+                          <div className="flex items-center justify-between gap-2 pt-1">
+                            <span className="text-brand-accent truncate text-xs font-bold tabular-nums">
+                              {startingPrice === null
+                                ? 'Lihat layanan'
+                                : startingPrice === 0
+                                  ? 'Gratis'
+                                  : `Mulai ${formatRupiah(startingPrice)}`}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <Button
+                                asChild
+                                size="sm"
+                                className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 h-8 rounded-full px-3 text-xs font-semibold"
+                              >
+                                <Link to={`/${umkm.slug}/book`}>Booking</Link>
+                              </Button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </article>
-                  ))}
+                      </article>
+                    )
+                  })}
                 </div>
               )}
             </section>

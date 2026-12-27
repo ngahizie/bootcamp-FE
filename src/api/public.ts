@@ -3,9 +3,25 @@ import type {
   CreateBookingRequest,
   CreateBookingResponse,
   PublicBusinessResponse,
+  PublicDirectoryParams,
+  PublicDirectoryResponse,
   SlotsResponse,
   Ticket,
 } from './types'
+
+export function getPublicBusinesses(
+  params: PublicDirectoryParams = {},
+): Promise<PublicDirectoryResponse> {
+  return apiRequest<PublicDirectoryResponse>('/public/businesses', {
+    params: {
+      q: params.q,
+      category: params.category,
+      sort: params.sort,
+      lat: params.lat,
+      lng: params.lng,
+    },
+  })
+}
 
 export function getBusinessBySlug(slug: string): Promise<PublicBusinessResponse> {
   return apiRequest<PublicBusinessResponse>(`/businesses/${encodeURIComponent(slug)}`)

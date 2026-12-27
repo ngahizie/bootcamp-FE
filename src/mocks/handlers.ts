@@ -6,8 +6,10 @@ import type {
   BookingStatus,
   Business,
   DailySummary,
+  PublicDirectoryBusiness,
   Service,
 } from '@/api/types'
+import { UMKM_DIRECTORY, calculateDistanceKm } from '@/data/umkmDirectory'
 import {
   getAuthenticatedContext,
   getDb,
@@ -376,6 +378,125 @@ export const handlers = [
       status: 'ok',
       database: 'up',
       timezone: WIB_TIMEZONE,
+    })
+  }),
+
+  // Direktori UMKM Publik (Search, Kategori, Jarak & Rating)
+  http.get('*/api/v1/public/businesses', async ({ request }) => {
+    await maybeDelay()
+    const url = new URL(request.url)
+    const rawQ = url.searchParams.get('q') ?? ''
+    const q = rawQ.trim()
+    const category = (url.searchParams.get('category') ?? '').trim().toLowerCase()
+    const sort = (url.searchParams.get('sort') ?? 'rating').trim().toLowerCase()
+    const rawLat = url.searchParams.get('lat')
+    const rawLng = url.searchParams.get('lng')
+
+    if (q.length > 100) {
+      return fail(400, 'VALIDATION_ERROR', 'Kata kunci pencarian maksimal 100 karakter', {
+        q: 'Maksimal 100 karakter',
+      })
+    }
+
+    if (sort !== 'rating' && sort !== 'nearest') {
+      return fail(400, 'VALIDATION_ERROR', 'Parameter sort harus rating atau nearest', {
+        sort: 'Nilai sort tidak valid',
+      })
+    }
+
+    const hasLat = rawLat !== null && rawLat !== ''
+    const hasLng = rawLng !== null && rawLng !== ''
+    if (hasLat !== hasLng) {
+      return fail(400, 'VALIDATION_ERROR', 'Parameter lat dan lng harus dikirim berpasangan')
+    }
+
+    let userCoords: { lat: number; lng: number } | null = null
+    if (hasLat && hasLng) {
+      const lat = Number(rawLat)
+      const lng = Number(rawLng)
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        return fail(400, 'VALIDATION_ERROR', 'Nilai lat tidak valid (-90 sampai 90)', {
+          lat: 'Harus antara -90 dan 90',
+        })
+      }
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        return fail(400, 'VALIDATION_ERROR', 'Nilai lng tidak valid (-180 sampai 180)', {
+          lng: 'Harus antara -180 dan 180',
+        })
+      }
+      userCoords = { lat, lng }
+    }
+
+    if (sort === 'nearest' && !userCoords) {
+      return fail(400, 'VALIDATION_ERROR', 'Parameter lat dan lng wajib diisi jika sort=nearest')
+    }
+
+    const db = getDb()
+    const metaBySlug = new Map(UMKM_DIRECTORY.map((item) => [item.slug, item]))
+
+    const mapped: PublicDirectoryBusiness[] = db.businesses.map((biz) => {
+      const meta = metaBySlug.get(biz.slug)
+      const bizLat = meta?.coords.lat ?? null
+      const bizLng = meta?.coords.lng ?? null
+      const distanceKm =
+        userCoords && bizLat !== null && bizLng !== null
+          ? Math.round(calculateDistanceKm(userCoords, { lat: bizLat, lng: bizLng }) * 100) / 100
+          : null
+
+      return {
+        id: biz.id,
+        slug: biz.slug,
+        nama_usaha: biz.nama_usaha,
+        deskripsi: biz.deskripsi,
+        alamat: biz.alamat,
+        area: meta?.area ?? null,
+        category: meta?.category ?? null,
+        rating: meta?.rating ?? 4.8,
+        starting_price: meta?.startingPrice ?? null,
+        image_url: meta?.imageUrl ?? null,
+        lat: bizLat,
+        lng: bizLng,
+        distance_km: distanceKm,
+      }
+    })
+
+    const qLower = q.toLowerCase()
+    const filtered = mapped.filter((item) => {
+      if (category && (item.category ?? '').toLowerCase() !== category) {
+        return false
+      }
+      if (qLower.length > 0) {
+        const haystack = [item.nama_usaha, item.deskripsi, item.alamat, item.area ?? '']
+          .join(' ')
+          .toLowerCase()
+        if (!haystack.includes(qLower)) {
+          return false
+        }
+      }
+      return true
+    })
+
+    filtered.sort((a, b) => {
+      if (sort === 'nearest') {
+        const distA = a.distance_km ?? Number.POSITIVE_INFINITY
+        const distB = b.distance_km ?? Number.POSITIVE_INFINITY
+        if (distA !== distB) {
+          return distA - distB
+        }
+      }
+      if (b.rating !== a.rating) {
+        return b.rating - a.rating
+      }
+      const nameCmp = a.nama_usaha.localeCompare(b.nama_usaha, 'id')
+      if (nameCmp !== 0) {
+        return nameCmp
+      }
+      return a.id.localeCompare(b.id)
+    })
+
+    return ok({
+      businesses: filtered,
+      total: filtered.length,
     })
   }),
 
