@@ -23,7 +23,7 @@ import { server } from './server'
 function getNextOpenDate(
   routineHolidays: number[],
   specialHolidays: string[] = [],
-  startOffset = 2,
+  startOffset = 3,
 ): string {
   const today = getNowWib().date
   for (let offset = startOffset; offset < startOffset + 21; offset++) {
@@ -345,5 +345,41 @@ describe('MSW Mock API Handlers', () => {
       status: 400,
       code: 'SERVICE_INACTIVE',
     })
+  })
+
+  it('mendukung durasi layanan fleksibel (13 menit), membulatkan slot berikutnya ke 15 menit (09:30), dan memblokir jam istirahat', async () => {
+    await loginAdmin(DEMO_ACCOUNTS.barber)
+    const customService = await createAdminService({
+      nama_layanan: 'Cukur Cepat',
+      harga: 25000,
+      durasi_menit: 13,
+      is_active: true,
+    })
+
+    const profile = await getBusinessBySlug('pangkas-rapi-studio')
+    const openDate = getNextOpenDate(
+      profile.business.hari_libur_rutin,
+      profile.business.tanggal_libur_khusus,
+      2,
+    )
+
+    // Booking jam 09:15 untuk layanan 13 menit -> selesai 09:28
+    const booked = await createBooking({
+      business_slug: 'pangkas-rapi-studio',
+      service_id: customService.id,
+      tanggal: openDate,
+      jam_mulai: '09:15',
+      nama_pelanggan: 'Rudi',
+      no_wa: '081255556666',
+    })
+    expect(booked.jam_mulai).toBe('09:15')
+    expect(booked.jam_selesai).toBe('09:28')
+
+    // Slot berikutnya dibulatkan ke kelipatan 15 menit (09:30 -> 09:43), 09:15 hilang, jam istirahat 12:00-13:00 terblokir
+    const nextSlots = await getAvailableSlots('pangkas-rapi-studio', customService.id, openDate)
+    expect(nextSlots.slots.some((s) => s.jam_mulai === '09:15')).toBe(false)
+    const slot0930 = nextSlots.slots.find((s) => s.jam_mulai === '09:30')
+    expect(slot0930).toEqual({ jam_mulai: '09:30', jam_selesai: '09:43' })
+    expect(nextSlots.slots.some((s) => s.jam_mulai >= '12:00' && s.jam_mulai < '13:00')).toBe(false)
   })
 })

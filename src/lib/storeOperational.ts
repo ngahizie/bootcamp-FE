@@ -143,20 +143,31 @@ export function readStoredBusinessesMap(): Record<string, Business> {
   }
 }
 
-export function generateHalfHourSlots(jamBuka: string, jamTutup: string): string[] {
-  if (!isValidTimeString(jamBuka) || !isValidTimeString(jamTutup)) {
-    return []
+export function parseBlockedTimeRange(entry: string): { start: number; end: number } | null {
+  const trimmed = entry.trim()
+  if (!trimmed) return null
+
+  if (trimmed.includes('-')) {
+    const [rawStart, rawEnd] = trimmed.split('-', 2)
+    if (!rawStart || !rawEnd) return null
+    const startTrim = rawStart.trim()
+    const endTrim = rawEnd.trim()
+    if (!isValidTimeString(startTrim) || !isValidTimeString(endTrim)) return null
+    const start = timeToMinutes(startTrim)
+    const end = timeToMinutes(endTrim)
+    if (end <= start) return null
+    return { start, end }
   }
-  const openMin = timeToMinutes(jamBuka)
-  const closeMin = timeToMinutes(jamTutup)
-  if (closeMin <= openMin) {
-    return []
-  }
-  const slots: string[] = []
-  for (let m = openMin; m < closeMin; m += 30) {
-    const hh = String(Math.floor(m / 60)).padStart(2, '0')
-    const mm = String(m % 60).padStart(2, '0')
-    slots.push(`${hh}:${mm}`)
-  }
-  return slots
+
+  if (!isValidTimeString(trimmed)) return null
+  const start = timeToMinutes(trimmed)
+  return { start, end: start + 15 }
+}
+
+export function formatBlockedTimeRange(entry: string): string {
+  const range = parseBlockedTimeRange(entry)
+  if (!range) return entry
+  const toHhMm = (totalMin: number) =>
+    `${String(Math.floor(totalMin / 60)).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`
+  return `${toHhMm(range.start)}–${toHhMm(range.end)}`
 }

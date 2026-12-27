@@ -1,4 +1,5 @@
 import type { BookingStatus, Business, HolidayReason, Slot } from '@/api/types'
+import { parseBlockedTimeRange } from '@/lib/storeOperational'
 
 /**
  * Helper domain lokal untuk MSW mock sebelum utilitas FE-03 (`src/lib/{time,slot,phone,status}.ts`)
@@ -244,41 +245,47 @@ export function generateSlots(
         range.start !== null && range.end !== null,
     )
 
-  const blockedRanges = (business.jam_slot_terblokir ?? [])
-    .map((slotStr) => timeToMinutes(slotStr))
-    .filter((m): m is number => m !== null)
-    .map((start) => ({ start, end: start + 30 }))
+  const ceilToGranularity = (minutes: number): number =>
+    Math.ceil(minutes / granularityMinutes) * granularityMinutes
+
+  const blockedIntervals: Array<{ start: number; end: number }> = []
+  if (hasBreak) {
+    blockedIntervals.push({ start: breakStart, end: breakEnd })
+  }
+  for (const entry of business.jam_slot_terblokir ?? []) {
+    const parsed = parseBlockedTimeRange(entry)
+    if (parsed) {
+      blockedIntervals.push(parsed)
+    }
+  }
+  for (const range of activeRanges) {
+    blockedIntervals.push(range)
+  }
 
   const slots: Slot[] = []
-  for (let start = openMin; start + durasiMenit <= closeMin; start += granularityMinutes) {
-    const end = start + durasiMenit
+  let cursor = openMin
+  if (tanggal === nowWib.date) {
+    cursor = Math.max(cursor, ceilToGranularity(nowWib.minutes + bufferMinutes))
+  }
 
-    if (tanggal === nowWib.date && start < nowWib.minutes + bufferMinutes) {
-      continue
-    }
-
-    if (hasBreak && rangesOverlap(start, end, breakStart, breakEnd)) {
-      continue
-    }
-
-    const overlapsBlocked = blockedRanges.some((range) =>
-      rangesOverlap(start, end, range.start, range.end),
+  while (cursor + durasiMenit <= closeMin) {
+    const end = cursor + durasiMenit
+    const overlapping = blockedIntervals.filter((range) =>
+      rangesOverlap(cursor, end, range.start, range.end),
     )
-    if (overlapsBlocked) {
-      continue
-    }
 
-    const overlapsExisting = activeRanges.some((range) =>
-      rangesOverlap(start, end, range.start, range.end),
-    )
-    if (overlapsExisting) {
+    if (overlapping.length > 0) {
+      const maxBlockedEnd = Math.max(...overlapping.map((range) => range.end))
+      const jumped = ceilToGranularity(maxBlockedEnd)
+      cursor = jumped > cursor ? jumped : cursor + granularityMinutes
       continue
     }
 
     slots.push({
-      jam_mulai: minutesToTime(start),
+      jam_mulai: minutesToTime(cursor),
       jam_selesai: minutesToTime(end),
     })
+    cursor += granularityMinutes
   }
 
   return {

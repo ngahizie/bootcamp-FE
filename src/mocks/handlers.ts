@@ -10,6 +10,7 @@ import type {
   StoreOperationalStatus,
   StoreStatusAction,
 } from '@/api/types'
+import { parseBlockedTimeRange } from '@/lib/storeOperational'
 import {
   getAuthenticatedContext,
   getDb,
@@ -286,9 +287,9 @@ function validateAndComputeBookingSlot(
   }
 
   const blockedOverlaps = (business.jam_slot_terblokir ?? [])
-    .map((slotStr) => timeToMinutes(slotStr))
-    .filter((m): m is number => m !== null)
-    .some((slotMin) => rangesOverlap(startMin, endMin, slotMin, slotMin + 30))
+    .map((slotStr) => parseBlockedTimeRange(slotStr))
+    .filter((range): range is { start: number; end: number } => range !== null)
+    .some((range) => rangesOverlap(startMin, endMin, range.start, range.end))
 
   if (blockedOverlaps) {
     return {
@@ -899,14 +900,8 @@ export const handlers = [
     if (typeof harga !== 'number' || !Number.isInteger(harga) || harga < 0 || harga > 100_000_000) {
       return fail(400, 'VALIDATION_ERROR', 'Harga harus bilangan bulat antara 0 hingga 100.000.000')
     }
-    if (
-      typeof durasi !== 'number' ||
-      !Number.isInteger(durasi) ||
-      durasi < 5 ||
-      durasi > 480 ||
-      durasi % 5 !== 0
-    ) {
-      return fail(400, 'VALIDATION_ERROR', 'Durasi harus 5–480 menit dan kelipatan 5')
+    if (typeof durasi !== 'number' || !Number.isInteger(durasi) || durasi < 1 || durasi > 480) {
+      return fail(400, 'VALIDATION_ERROR', 'Durasi harus bilangan bulat antara 1–480 menit')
     }
     if (typeof isActive !== 'boolean') {
       return fail(400, 'VALIDATION_ERROR', 'is_active harus berupa boolean')
@@ -954,14 +949,8 @@ export const handlers = [
     if (typeof harga !== 'number' || !Number.isInteger(harga) || harga < 0 || harga > 100_000_000) {
       return fail(400, 'VALIDATION_ERROR', 'Harga harus bilangan bulat antara 0 hingga 100.000.000')
     }
-    if (
-      typeof durasi !== 'number' ||
-      !Number.isInteger(durasi) ||
-      durasi < 5 ||
-      durasi > 480 ||
-      durasi % 5 !== 0
-    ) {
-      return fail(400, 'VALIDATION_ERROR', 'Durasi harus 5–480 menit dan kelipatan 5')
+    if (typeof durasi !== 'number' || !Number.isInteger(durasi) || durasi < 1 || durasi > 480) {
+      return fail(400, 'VALIDATION_ERROR', 'Durasi harus bilangan bulat antara 1–480 menit')
     }
     if (typeof isActive !== 'boolean') {
       return fail(400, 'VALIDATION_ERROR', 'is_active wajib boolean')
@@ -1169,7 +1158,8 @@ export const handlers = [
       business.jam_slot_terblokir = Array.from(
         new Set(
           parsed.data.jam_slot_terblokir.filter(
-            (slot): slot is string => typeof slot === 'string' && timeToMinutes(slot) !== null,
+            (slot): slot is string =>
+              typeof slot === 'string' && parseBlockedTimeRange(slot) !== null,
           ),
         ),
       ).sort()

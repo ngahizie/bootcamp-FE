@@ -24,8 +24,8 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { formatTanggal } from '@/lib/format'
-import { generateHalfHourSlots } from '@/lib/storeOperational'
-import { isValidDateString } from '@/lib/time'
+import { formatBlockedTimeRange } from '@/lib/storeOperational'
+import { isValidDateString, isValidTimeString, timeToMinutes } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import {
   WEEKDAY_OPTIONS,
@@ -57,6 +57,9 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
   const [holidayInputError, setHolidayInputError] = useState<string | null>(null)
   const [copiedLink, setCopiedLink] = useState(false)
   const [galleryUrlInput, setGalleryUrlInput] = useState('')
+  const [blockStartInput, setBlockStartInput] = useState('')
+  const [blockEndInput, setBlockEndInput] = useState('')
+  const [blockInputError, setBlockInputError] = useState<string | null>(null)
 
   const {
     register,
@@ -95,10 +98,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
   const specialHolidays = useWatch({ control, name: 'tanggal_libur_khusus' }) ?? []
   const fotoUtama = useWatch({ control, name: 'foto_utama' }) ?? ''
   const galeriFoto = useWatch({ control, name: 'galeri_foto' }) ?? []
-  const watchedJamBuka = useWatch({ control, name: 'jam_buka' }) ?? '09:00'
-  const watchedJamTutup = useWatch({ control, name: 'jam_tutup' }) ?? '20:00'
   const blockedSlots = useWatch({ control, name: 'jam_slot_terblokir' }) ?? []
-  const halfHourSlots = generateHalfHourSlots(watchedJamBuka, watchedJamTutup)
 
   const readImageFileAsDataUrl = (file: File, onLoaded: (dataUrl: string) => void) => {
     if (!file.type.startsWith('image/')) {
@@ -161,11 +161,34 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
     )
   }
 
-  const handleToggleBlockedSlot = (slot: string) => {
-    const next = blockedSlots.includes(slot)
-      ? blockedSlots.filter((item) => item !== slot)
-      : [...blockedSlots, slot].sort()
-    setValue('jam_slot_terblokir', next, { shouldDirty: true })
+  const handleAddBlockedWindow = () => {
+    const start = blockStartInput.trim()
+    const end = blockEndInput.trim()
+    if (!isValidTimeString(start) || !isValidTimeString(end)) {
+      setBlockInputError('Isi jam mulai dan jam selesai yang valid (HH:MM).')
+      return
+    }
+    if (timeToMinutes(end) <= timeToMinutes(start)) {
+      setBlockInputError('Jam selesai harus lebih akhir dari jam mulai.')
+      return
+    }
+    const entry = `${start}-${end}`
+    if (blockedSlots.includes(entry)) {
+      setBlockInputError('Rentang jam tersebut sudah ada di daftar tutup.')
+      return
+    }
+    setBlockInputError(null)
+    setValue('jam_slot_terblokir', [...blockedSlots, entry].sort(), { shouldDirty: true })
+    setBlockStartInput('')
+    setBlockEndInput('')
+  }
+
+  const handleRemoveBlockedWindow = (entry: string) => {
+    setValue(
+      'jam_slot_terblokir',
+      blockedSlots.filter((item) => item !== entry),
+      { shouldDirty: true },
+    )
   }
 
   const handleApplyIsomaPreset = () => {
@@ -535,8 +558,9 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                   Jam Operasional, ISOMA &amp; Slot Booking
                 </CardTitle>
                 <CardDescription>
-                  Atur jam buka, istirahat/ISOMA, serta jam tertentu yang ingin Anda tutup dari
-                  pemesanan pelanggan.
+                  Jam booking dihitung otomatis sesuai durasi tiap layanan (dibulatkan ke kelipatan
+                  15 menit dari pesanan sebelumnya), dan jam istirahat otomatis tidak dapat
+                  di-booking.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -626,54 +650,105 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                   </Button>
                 </div>
 
-                {/* Pengaturan Jam Booking Tertentu yang Ditutup */}
-                {halfHourSlots.length > 0 ? (
-                  <div className="border-border space-y-2.5 border-t pt-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <Label>Jam yang Bisa Di-booking</Label>
-                        <p className="text-muted-foreground text-xs">
-                          Klik jam di bawah jika ingin menutup jam tersebut (mis. ISOMA tambahan,
-                          sholat, atau jeda persiapan).
-                        </p>
-                      </div>
-                      {blockedSlots.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setValue('jam_slot_terblokir', [], { shouldDirty: true })}
-                          className="text-xs"
-                        >
-                          Buka Semua Jam ({blockedSlots.length} ditutup)
-                        </Button>
-                      ) : null}
+                {/* Pengaturan Tambah / Kurangi Jam Tutup Manual */}
+                <div className="border-border space-y-3 border-t pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <Label htmlFor="jam_tutup_tambahan_mulai">
+                        Jam Ditutup Manual (Tambah / Kurangi Sendiri)
+                      </Label>
+                      <p className="text-muted-foreground text-xs">
+                        Jam istirahat di atas otomatis tidak bisa di-booking. Tambahkan rentang jam
+                        tambahan di bawah bila ada jeda khusus (mis. sholat Jumat, briefing, atau
+                        tutup sementara).
+                      </p>
                     </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {halfHourSlots.map((slot) => {
-                        const isBlocked = blockedSlots.includes(slot)
-                        return (
-                          <button
-                            key={slot}
-                            type="button"
-                            aria-pressed={isBlocked}
-                            aria-label={`Slot jam ${slot} ${isBlocked ? 'ditutup' : 'dibuka'}`}
-                            onClick={() => handleToggleBlockedSlot(slot)}
-                            className={cn(
-                              'focus-visible:ring-ring inline-flex min-h-10 items-center justify-center rounded-xl border px-3 text-xs font-semibold tabular-nums transition-colors outline-none focus-visible:ring-2',
-                              isBlocked
-                                ? 'border-border bg-muted text-muted-foreground line-through'
-                                : 'border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300',
-                            )}
-                          >
-                            {slot}
-                          </button>
-                        )
-                      })}
-                    </div>
+                    {blockedSlots.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setValue('jam_slot_terblokir', [], { shouldDirty: true })}
+                        className="text-xs"
+                      >
+                        Hapus Semua ({blockedSlots.length})
+                      </Button>
+                    ) : null}
                   </div>
-                ) : null}
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <div className="flex-1 space-y-1">
+                      <Label htmlFor="jam_tutup_tambahan_mulai" className="text-xs">
+                        Dari Jam
+                      </Label>
+                      <Input
+                        id="jam_tutup_tambahan_mulai"
+                        type="time"
+                        value={blockStartInput}
+                        onChange={(e) => {
+                          setBlockStartInput(e.target.value)
+                          if (blockInputError) setBlockInputError(null)
+                        }}
+                        className="min-h-11"
+                      />
+                    </div>
+                    <div className="flex-1 space-y-1">
+                      <Label htmlFor="jam_tutup_tambahan_selesai" className="text-xs">
+                        Sampai Jam
+                      </Label>
+                      <Input
+                        id="jam_tutup_tambahan_selesai"
+                        type="time"
+                        value={blockEndInput}
+                        onChange={(e) => {
+                          setBlockEndInput(e.target.value)
+                          if (blockInputError) setBlockInputError(null)
+                        }}
+                        className="min-h-11"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleAddBlockedWindow}
+                      className="min-h-11 shrink-0 gap-1.5"
+                    >
+                      <PlusIcon className="size-4" aria-hidden="true" />
+                      Tambah Jam Ditutup
+                    </Button>
+                  </div>
+
+                  {blockInputError ? (
+                    <p className="text-destructive text-xs">{blockInputError}</p>
+                  ) : null}
+
+                  {blockedSlots.length > 0 ? (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {blockedSlots.map((entry) => (
+                        <Badge
+                          key={entry}
+                          variant="secondary"
+                          className="gap-1.5 py-1.5 pr-1.5 pl-3 font-mono text-xs tabular-nums"
+                        >
+                          <span>{formatBlockedTimeRange(entry)}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveBlockedWindow(entry)}
+                            aria-label={`Hapus jam tutup ${entry}`}
+                            className="hover:bg-muted-foreground/20 inline-flex size-6 items-center justify-center rounded-full"
+                          >
+                            <XIcon className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground text-xs">
+                      Belum ada jam tutup tambahan. Seluruh jam di luar istirahat/pesanan tersedia
+                      untuk booking sesuai durasi layanan.
+                    </p>
+                  )}
+                </div>
               </CardContent>
             </Card>
 
