@@ -92,7 +92,7 @@ export function evaluateStoreAvailability(
   }
 
   const weekday = getWeekdayFromYmd(todayYmd)
-  if (business.hari_libur_rutin.includes(weekday)) {
+  if ((business.hari_libur_rutin ?? []).includes(weekday)) {
     return {
       status: 'closed',
       isClosedToday: true,
@@ -103,7 +103,7 @@ export function evaluateStoreAvailability(
     }
   }
 
-  if (business.tanggal_libur_khusus.includes(todayYmd)) {
+  if ((business.tanggal_libur_khusus ?? []).includes(todayYmd)) {
     return {
       status: 'closed',
       isClosedToday: true,

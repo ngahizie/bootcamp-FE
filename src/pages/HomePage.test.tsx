@@ -151,9 +151,11 @@ describe('HomePage (Dashboard Pembeli)', () => {
       within(screen.getByRole('main')).getByRole('button', { name: /^masuk$/i }),
     ).toBeInTheDocument()
 
-    // Pindah ke tab Tiket dan submit kode booking
+    // Pindah ke tab Tiket (belum login -> tanpa akses cepat contoh, lalu submit kode booking)
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
     expect(screen.getByRole('heading', { name: /cek status tiket/i })).toBeInTheDocument()
+    expect(screen.queryByText(/akses cepat/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '#INV-P6Q7R8' })).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText(/kode booking tiket/i), '#inv-p6q7r8')
     await user.click(screen.getByRole('button', { name: /cek tiket/i }))
@@ -161,7 +163,68 @@ describe('HomePage (Dashboard Pembeli)', () => {
     expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-P6Q7R8')
   })
 
+  it('menampilkan daftar kartu tiket persegi panjang saat pelanggan sudah login', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-demo-1',
+        nama: 'Budi Santoso',
+        email: 'budi@example.com',
+        telepon: '081234567890',
+        provider: 'local',
+      }),
+    )
+    window.localStorage.setItem(
+      'bootcamp_mock_db_v2',
+      JSON.stringify({
+        businesses: [
+          {
+            id: 'biz-1',
+            slug: 'pangkas-rapi-studio',
+            nama_usaha: 'Pangkas Rapi Studio',
+          },
+        ],
+        services: [
+          {
+            id: 'srv-1',
+            nama_layanan: 'Cuci & Potong',
+          },
+        ],
+        bookings: [
+          {
+            id: 'bk-1',
+            business_id: 'biz-1',
+            service_id: 'srv-1',
+            kode_booking: 'INV-G8H9J2',
+            nama_pelanggan: 'Budi Santoso',
+            no_wa: '6281234567890',
+            tanggal: '2026-12-27',
+            jam_mulai: '10:00',
+            jam_selesai: '10:45',
+            status: 'sedang_dilayani',
+          },
+        ],
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderHome()
+
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
+
+    expect(screen.queryByText(/akses cepat/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /tiket saya/i })).toBeInTheDocument()
+
+    const ticketCard = screen.getByTestId('ticket-card-INV-G8H9J2')
+    expect(ticketCard).toHaveAttribute('href', '/ticket/INV-G8H9J2')
+    expect(ticketCard).toHaveTextContent('Pangkas Rapi Studio')
+    expect(ticketCard).toHaveTextContent('Cuci & Potong')
+    expect(ticketCard).toHaveTextContent('Sedang Dilayani')
+  })
+
   it('menampilkan popup lengkapi data otomatis saat akun Google baru mendaftar', async () => {
+    window.localStorage.clear()
     window.localStorage.setItem(
       'siram_customer_session_v1',
       JSON.stringify({

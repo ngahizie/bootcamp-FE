@@ -42,7 +42,8 @@ import {
   type UmkmSortOption,
 } from '@/data/umkmDirectory'
 import type { CustomerProfile } from '@/api'
-import { formatDurasi, formatRupiah } from '@/lib/format'
+import { formatDurasi, formatRupiah, formatTanggal } from '@/lib/format'
+import { normalizeWa } from '@/lib/phone'
 import { evaluateStoreAvailability, readStoredBusinessesMap } from '@/lib/storeOperational'
 import { cn } from '@/lib/utils'
 import {
@@ -56,9 +57,30 @@ type CustomerTab = 'home' | 'tiket' | 'aktivitas' | 'akun'
 interface LocalBookingItem {
   id: string
   kode_booking: string
+  business_id?: string
+  service_id?: string
   nama_pelanggan?: string
+  no_wa?: string | null
   status?: string
-  waktu_mulai?: string
+  tanggal?: string
+  jam_mulai?: string
+  jam_selesai?: string
+  businessName?: string
+  serviceName?: string
+}
+
+const BOOKING_STATUS_LABEL: Readonly<Record<string, string>> = {
+  menunggu: 'Menunggu',
+  sedang_dilayani: 'Sedang Dilayani',
+  selesai: 'Selesai',
+  batal: 'Batal',
+}
+
+const BOOKING_STATUS_CLASS: Readonly<Record<string, string>> = {
+  menunggu: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+  sedang_dilayani: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+  selesai: 'bg-muted text-muted-foreground',
+  batal: 'bg-destructive/10 text-destructive',
 }
 
 function getInitials(nama: string): string {
@@ -68,13 +90,37 @@ function getInitials(nama: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
-function readLocalBookings(): LocalBookingItem[] {
-  if (typeof window === 'undefined') return []
+function readLocalBookings(customer: CustomerProfile | null): LocalBookingItem[] {
+  if (typeof window === 'undefined' || !customer) return []
   try {
     const raw = window.localStorage.getItem('bootcamp_mock_db_v2')
     if (!raw) return []
-    const parsed = JSON.parse(raw) as { bookings?: LocalBookingItem[] }
-    return Array.isArray(parsed.bookings) ? parsed.bookings.slice(0, 8) : []
+    const parsed = JSON.parse(raw) as {
+      bookings?: LocalBookingItem[]
+      businesses?: Array<{ id: string; nama_usaha: string }>
+      services?: Array<{ id: string; nama_layanan: string }>
+    }
+    if (!Array.isArray(parsed.bookings)) return []
+
+    const businessMap = new Map((parsed.businesses ?? []).map((biz) => [biz.id, biz.nama_usaha]))
+    const serviceMap = new Map((parsed.services ?? []).map((srv) => [srv.id, srv.nama_layanan]))
+
+    const customerPhone = customer.telepon ? normalizeWa(customer.telepon) : null
+    const customerNameLower = customer.nama.trim().toLowerCase()
+
+    const matched = parsed.bookings.filter((item) => {
+      const bookingPhone = item.no_wa ? normalizeWa(item.no_wa) : null
+      if (customerPhone && bookingPhone && customerPhone === bookingPhone) {
+        return true
+      }
+      return (item.nama_pelanggan ?? '').trim().toLowerCase() === customerNameLower
+    })
+
+    return matched.slice(0, 12).map((item) => ({
+      ...item,
+      businessName: item.business_id ? businessMap.get(item.business_id) : undefined,
+      serviceName: item.service_id ? serviceMap.get(item.service_id) : undefined,
+    }))
   } catch {
     return []
   }
@@ -104,7 +150,7 @@ export function HomePage() {
   const [userCoords, setUserCoords] = useState<Coordinates | null>(null)
   const [locating, setLocating] = useState(false)
   const [ticketCodeInput, setTicketCodeInput] = useState('')
-  const localBookings = useMemo(() => readLocalBookings(), [])
+  const localBookings = useMemo(() => readLocalBookings(customerUser), [customerUser])
   const storedBusinesses = useMemo(() => readStoredBusinessesMap(), [])
 
   const isProfileDialogOpen = loginModalOpen || (needsOnboarding && !dismissedOnboarding)
@@ -646,60 +692,127 @@ export function HomePage() {
           <section
             id="cek-tiket"
             aria-labelledby="check-ticket-heading"
-            className="bg-card border-border mx-auto max-w-2xl space-y-5 rounded-2xl border p-5 shadow-2xs sm:p-6"
+            className="mx-auto max-w-2xl space-y-4"
           >
-            <div className="flex items-start gap-3">
-              <div className="bg-brand-accent/10 text-brand-accent flex size-11 shrink-0 items-center justify-center rounded-xl">
-                <TicketIcon className="size-5" aria-hidden="true" />
-              </div>
-              <div>
-                <h1
-                  id="check-ticket-heading"
-                  className="text-foreground text-lg font-bold tracking-tight sm:text-xl"
-                >
-                  Cek Status Tiket
-                </h1>
-                <p className="text-muted-foreground mt-1 text-xs sm:text-sm">
-                  Masukkan kode booking untuk memantau posisi antrean dan status layanan secara
-                  real-time tanpa perlu chat admin.
-                </p>
-              </div>
-            </div>
-
-            <form onSubmit={handleCheckTicket} className="flex flex-col gap-2.5 sm:flex-row">
-              <Input
-                type="text"
-                aria-label="Kode booking tiket"
-                placeholder="Contoh: INV-P6Q7R8"
-                value={ticketCodeInput}
-                onChange={(event) => setTicketCodeInput(event.target.value)}
-                className="min-h-11 flex-1 rounded-full font-mono uppercase"
-              />
-              <Button
-                type="submit"
-                className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 shrink-0 gap-1.5 rounded-full px-5"
-              >
-                <CalendarCheck2Icon className="size-4" aria-hidden="true" />
-                Cek Tiket
-              </Button>
-            </form>
-
-            <div className="border-border border-t pt-4">
-              <p className="text-muted-foreground mb-2 text-xs font-medium">
-                Akses cepat tiket contoh:
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {['INV-P6Q7R8', 'INV-G8H9J2'].map((sampleCode) => (
-                  <Link
-                    key={sampleCode}
-                    to={`/ticket/${sampleCode}`}
-                    className="border-border bg-muted/50 hover:border-brand-accent hover:text-brand-accent rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition-colors"
+            <div className="bg-card border-border space-y-5 rounded-2xl border p-5 shadow-2xs sm:p-6">
+              <div className="flex items-start gap-3">
+                <div className="bg-brand-accent/10 text-brand-accent flex size-11 shrink-0 items-center justify-center rounded-xl">
+                  <TicketIcon className="size-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h1
+                    id="check-ticket-heading"
+                    className="text-foreground text-lg font-bold tracking-tight sm:text-xl"
                   >
-                    #{sampleCode}
-                  </Link>
-                ))}
+                    Cek Status Tiket
+                  </h1>
+                  <p className="text-muted-foreground mt-1 text-xs sm:text-sm">
+                    Masukkan kode booking untuk memantau posisi antrean dan status layanan secara
+                    real-time tanpa perlu chat admin.
+                  </p>
+                </div>
               </div>
+
+              <form onSubmit={handleCheckTicket} className="flex flex-col gap-2.5 sm:flex-row">
+                <Input
+                  type="text"
+                  aria-label="Kode booking tiket"
+                  placeholder="Contoh: INV-P6Q7R8"
+                  value={ticketCodeInput}
+                  onChange={(event) => setTicketCodeInput(event.target.value)}
+                  className="min-h-11 flex-1 rounded-full font-mono uppercase"
+                />
+                <Button
+                  type="submit"
+                  className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 shrink-0 gap-1.5 rounded-full px-5"
+                >
+                  <CalendarCheck2Icon className="size-4" aria-hidden="true" />
+                  Cek Tiket
+                </Button>
+              </form>
             </div>
+
+            {customerUser ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-foreground text-sm font-bold sm:text-base">Tiket Saya</h2>
+                  {localBookings.length > 0 ? (
+                    <span className="text-muted-foreground text-xs">
+                      {localBookings.length} tiket
+                    </span>
+                  ) : null}
+                </div>
+
+                {localBookings.length === 0 ? (
+                  <div className="bg-card border-border flex flex-col items-center justify-center gap-3 rounded-2xl border p-6 text-center shadow-2xs">
+                    <p className="text-muted-foreground text-xs sm:text-sm">
+                      Belum ada tiket reservasi atas nama {customerUser.nama}.
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setActiveTab('home')}
+                      className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 rounded-full"
+                    >
+                      Jelajahi UMKM
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {localBookings.map((booking) => {
+                      const statusKey = booking.status ?? 'menunggu'
+                      const statusLabel = BOOKING_STATUS_LABEL[statusKey] ?? statusKey
+                      const statusClass =
+                        BOOKING_STATUS_CLASS[statusKey] ?? 'bg-muted text-muted-foreground'
+                      return (
+                        <Link
+                          key={booking.id}
+                          to={`/ticket/${booking.kode_booking}`}
+                          data-testid={`ticket-card-${booking.kode_booking}`}
+                          className="bg-card border-border hover:border-brand-accent/60 group flex w-full items-center justify-between gap-4 rounded-2xl border p-4 shadow-2xs transition-all hover:shadow-md"
+                        >
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-foreground font-mono text-sm font-bold">
+                                #{booking.kode_booking}
+                              </span>
+                              <span
+                                className={cn(
+                                  'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                                  statusClass,
+                                )}
+                              >
+                                {statusLabel}
+                              </span>
+                            </div>
+                            <p className="text-foreground truncate text-sm font-semibold">
+                              {booking.businessName ?? 'Reservasi UMKM'}
+                              {booking.serviceName ? ` • ${booking.serviceName}` : ''}
+                            </p>
+                            {booking.tanggal ? (
+                              <p className="text-muted-foreground truncate text-xs tabular-nums">
+                                {formatTanggal(booking.tanggal)}
+                                {booking.jam_mulai
+                                  ? ` • ${booking.jam_mulai}${booking.jam_selesai ? `–${booking.jam_selesai}` : ''}`
+                                  : ''}
+                              </p>
+                            ) : null}
+                          </div>
+
+                          <div className="text-brand-accent flex shrink-0 items-center gap-1 text-xs font-semibold">
+                            <span>Buka</span>
+                            <ChevronRightIcon
+                              className="size-4 transition-transform group-hover:translate-x-0.5"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : null}
           </section>
         ) : null}
 
