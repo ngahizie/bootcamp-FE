@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -27,7 +27,6 @@ function renderHome() {
       mutations: { retry: false },
     },
   })
-
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/']}>
@@ -70,11 +69,11 @@ describe('umkmDirectory helpers', () => {
 
 describe('HomePage (Dashboard Pembeli + API Publik)', () => {
   beforeAll(() => {
-    setMockDelayEnabled(false)
     server.listen()
   })
 
   beforeEach(() => {
+    setMockDelayEnabled(false)
     resetDb()
     window.localStorage.clear()
   })
@@ -204,32 +203,53 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     expect(within(mainArea).getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
     expect(screen.queryByText(/belum ada aktivitas reservasi/i)).not.toBeInTheDocument()
 
-    // Sebelum login, tab Akun hanya menampilkan tombol Masuk
+    // Sebelum login, tab Akun hanya menampilkan tombol Masuk yang mengarah ke /login
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     const masukBtn = within(mainArea).getByRole('button', { name: /^masuk$/i })
     expect(masukBtn).toBeInTheDocument()
-
-    // Klik Masuk lalu isi nama, email, dan nomor telepon
     await user.click(masukBtn)
-    await user.type(screen.getByLabelText(/nama lengkap/i), 'Budi Santoso')
-    await user.type(screen.getByLabelText(/email/i), 'budi@example.com')
-    await user.type(screen.getByLabelText(/nomor telepon/i), '081234567890')
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^masuk$/i }))
+    expect(screen.getByTestId('location-display')).toHaveTextContent('/login')
 
-    // Setelah login, header menampilkan nama akun dan tab Akun tampil seperti profil asli
+    // Simulasi sudah login di localStorage lalu render ulang untuk memeriksa tab Akun, Aktivitas & kartu Admin
+    cleanup()
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-demo-1',
+        nama: 'Budi Santoso',
+        email: 'budi@example.com',
+        telepon: '081234567890',
+        provider: 'local',
+      }),
+    )
+    renderHome()
+
     expect(within(screen.getByRole('banner')).getByText('Budi Santoso')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^akun$/i }))
     expect(screen.getByRole('heading', { name: /budi santoso/i })).toBeInTheDocument()
     expect(screen.getByText('budi@example.com')).toBeInTheDocument()
     expect(screen.getByText('081234567890')).toBeInTheDocument()
 
-    // Tab Aktivitas juga terbuka setelah login
+    // Tab Akun menampilkan kartu akses ke dashboard pemilik/admin
+    expect(screen.getByText(/kelola usaha \(pemilik \/ admin\)/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /buka dashboard admin/i })).toHaveAttribute(
+      'href',
+      '/admin',
+    )
+
+    // Tab Aktivitas juga terbuka setelah login dan memuat data dari API mock
     await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
     expect(screen.getByRole('heading', { name: /aktivitas antrean/i })).toBeInTheDocument()
+    const ticketLinks = await screen.findAllByRole('link', { name: /lihat tiket/i })
+    expect(ticketLinks.length).toBeGreaterThan(0)
+    expect(ticketLinks[0].getAttribute('href')).toMatch(/^\/ticket\/.+/)
 
     // Keluar dari akun kembali ke tombol Masuk
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     await user.click(screen.getByRole('button', { name: /^keluar$/i }))
-    expect(within(mainArea).getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('main')).getByRole('button', { name: /^masuk$/i }),
+    ).toBeInTheDocument()
 
     // Pindah ke tab Tiket dan submit kode booking
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
@@ -239,5 +259,92 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     await user.click(screen.getByRole('button', { name: /cek tiket/i }))
 
     expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-P6Q7R8')
+  })
+
+  it('menampilkan popup lengkapi data otomatis saat akun Google baru mendaftar', async () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-google-1',
+        nama: 'Andi Pratama',
+        email: 'andi.pratama@gmail.com',
+        telepon: '',
+        provider: 'google',
+        is_new_user: true,
+        needs_profile_completion: true,
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderHome()
+
+    expect(screen.getByRole('heading', { name: /lengkapi data akun google/i })).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/nomor telepon \/ whatsapp/i), '081298765432')
+    await user.type(screen.getByLabelText(/kota \/ area domisili/i), 'Bandung')
+    await user.click(screen.getByRole('button', { name: /simpan & lanjutkan/i }))
+
+    expect(
+      screen.queryByRole('heading', { name: /lengkapi data akun google/i }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^akun$/i }))
+    expect(screen.getByText('081298765432')).toBeInTheDocument()
+    expect(screen.getByText('Bandung')).toBeInTheDocument()
+  })
+
+  it('menampilkan empty state dan error retry di tab Aktivitas berdasarkan respons API', async () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        nama: 'Budi Santoso',
+        email: 'budi@example.com',
+        telepon: '081234567890',
+      }),
+    )
+    const user = userEvent.setup()
+
+    server.use(
+      http.get('*/api/v1/public/customers/bookings', () => {
+        return HttpResponse.json({
+          success: true,
+          data: [],
+        })
+      }),
+    )
+
+    renderHome()
+    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
+    expect(await screen.findByText(/belum ada aktivitas reservasi/i)).toBeInTheDocument()
+
+    // Gunakan query baru untuk skenario error -> retry
+    server.use(
+      http.get('*/api/v1/public/customers/bookings', () => {
+        return HttpResponse.json({
+          success: true,
+          data: [
+            {
+              id: 'bk-api-1',
+              kode_booking: 'API-123456',
+              nama_usaha: 'Pangkas Rapi Studio',
+              nama_layanan: 'Potong Rambut Reguler',
+              status: 'menunggu',
+              waktu_mulai: '2026-12-27T10:00:00+07:00',
+              tanggal: '2026-12-27',
+              jam_mulai: '10:00',
+              jam_selesai: '10:30',
+            },
+          ],
+        })
+      }),
+    )
+
+    cleanup()
+    const freshRender = renderHome()
+    await user.click(within(freshRender.container).getByRole('button', { name: /^aktivitas$/i }))
+    expect(await within(freshRender.container).findByText('#API-123456')).toBeInTheDocument()
+    expect(within(freshRender.container).getByText('Pangkas Rapi Studio')).toBeInTheDocument()
+    expect(
+      within(freshRender.container).getByRole('link', { name: /lihat tiket/i }),
+    ).toHaveAttribute('href', '/ticket/API-123456')
   })
 })

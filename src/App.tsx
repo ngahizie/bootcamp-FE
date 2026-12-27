@@ -2,6 +2,7 @@ import { BrowserRouter } from 'react-router'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Toaster } from '@/components/ui/sonner'
 import { AuthProvider } from '@/features/auth'
+import { CustomerAuthProvider } from '@/features/customerAuth'
 import { AppRoutes } from './routes'
 
 function App() {
@@ -9,8 +10,10 @@ function App() {
     <ErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
-          <AppRoutes />
-          <Toaster position="top-center" richColors />
+          <CustomerAuthProvider>
+            <AppRoutes />
+            <Toaster position="top-center" richColors />
+          </CustomerAuthProvider>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

@@ -166,6 +166,18 @@ export interface Ticket {
   business: TicketBusinessSummary
 }
 
+export interface CustomerBookingItem {
+  id: string
+  kode_booking: string
+  nama_usaha: string
+  nama_layanan: string
+  status: BookingStatus
+  waktu_mulai: string
+  tanggal?: string
+  jam_mulai?: string
+  jam_selesai?: string
+}
+
 export interface AuthUser {
   id: string
   email: string

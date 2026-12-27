@@ -2,6 +2,7 @@ import { apiRequest } from './client'
 import type {
   CreateBookingRequest,
   CreateBookingResponse,
+  CustomerBookingItem,
   PublicBusinessResponse,
   PublicDirectoryParams,
   PublicDirectoryResponse,
@@ -49,4 +50,8 @@ export function createBooking(payload: CreateBookingRequest): Promise<CreateBook
 
 export function getTicketByCode(kodeBooking: string): Promise<Ticket> {
   return apiRequest<Ticket>(`/bookings/${encodeURIComponent(kodeBooking)}`)
+}
+
+export function getCustomerBookings(): Promise<CustomerBookingItem[]> {
+  return apiRequest<CustomerBookingItem[]>('/public/customers/bookings')
 }
