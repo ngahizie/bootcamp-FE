@@ -73,7 +73,7 @@ export function AdminLayout({
 
             <nav
               aria-label="Navigasi admin"
-              className="flex w-full flex-wrap items-center gap-1.5 md:w-auto"
+              className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 md:w-auto md:pb-0"
             >
               {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
                 const isActive = activeTab === id
@@ -84,24 +84,24 @@ export function AdminLayout({
                     onClick={() => onNavigate(id)}
                     aria-current={isActive ? 'page' : undefined}
                     className={cn(
-                      'focus-visible:ring-ring inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 sm:text-sm md:flex-initial',
+                      'focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 sm:gap-2 sm:px-3.5 sm:text-sm',
                       isActive
                         ? 'bg-brand-accent text-brand-accent-foreground shadow-xs'
                         : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
                     )}
                   >
                     <Icon className="size-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{label}</span>
+                    <span>{label}</span>
                   </button>
                 )
               })}
               <button
                 type="button"
                 onClick={onLogout}
-                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 sm:text-sm"
+                className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 sm:gap-2 sm:px-3.5 sm:text-sm"
               >
                 <LogOutIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">Keluar</span>
+                <span>Keluar</span>
               </button>
             </nav>
           </div>
