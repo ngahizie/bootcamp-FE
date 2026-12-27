@@ -136,7 +136,7 @@ export function BookingQueueCard({
               <span>
                 {remainingSeconds > 0
                   ? `Batas check-in: ${formatCountdownMMSS(remainingSeconds)}`
-                  : 'Batas check-in 5 menit habis'}
+                  : 'Batas check-in 15 menit habis'}
               </span>
             </p>
           ) : null}

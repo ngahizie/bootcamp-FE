@@ -62,7 +62,7 @@ function getStatusHelperText(ticket: Ticket): string {
   switch (ticket.status) {
     case 'menunggu':
       if (ticket.booking_mode === 'table_capacity') {
-        return 'Mohon check-in sebelum batas waktu 5 menit agar reservasi meja tidak dibatalkan otomatis.'
+        return 'Mohon check-in sebelum batas waktu 15 menit agar reservasi meja tidak dibatalkan otomatis.'
       }
       return 'Mohon hadir 5–10 menit sebelum jadwal agar antrean berjalan lancar.'
     case 'sedang_dilayani':

@@ -97,6 +97,12 @@ function countActiveTableBookings(db: MockDatabase, serviceId: string, tanggal: 
   ).length
 }
 
+function computeBookingExpiresAt(tanggal: string, jamMulai: string, nowMs: number): string {
+  const arrivalMs = Date.parse(`${tanggal}T${jamMulai}:00+07:00`)
+  const baseMs = Number.isFinite(arrivalMs) ? Math.max(nowMs, arrivalMs) : nowMs
+  return new Date(baseMs + AUTO_EXPIRE_MS).toISOString()
+}
+
 function expireOverdueBookings(db: MockDatabase, now: Date = new Date()): boolean {
   const nowMs = now.getTime()
   const nowIso = formatIsoWib(now)
@@ -107,7 +113,7 @@ function expireOverdueBookings(db: MockDatabase, now: Date = new Date()): boolea
       const expiresMs = Date.parse(booking.expires_at)
       if (Number.isFinite(expiresMs) && expiresMs <= nowMs) {
         booking.status = 'batal'
-        booking.cancel_reason = 'auto_expired_5m'
+        booking.cancel_reason = 'auto_expired_15m'
         booking.updated_at = nowIso
         changed = true
       }
@@ -759,7 +765,7 @@ export const handlers = [
 
     const nowMs = Date.now()
     const nowIso = formatIsoWib(new Date(nowMs))
-    const expiresAt = new Date(nowMs + AUTO_EXPIRE_MS).toISOString()
+    const expiresAt = computeBookingExpiresAt(tanggal, jamMulai, nowMs)
     const existingCodes = new Set(db.bookings.map((item) => item.kode_booking))
     const newBooking: MockBooking = {
       id: generateId(),
@@ -1070,7 +1076,7 @@ export const handlers = [
 
     const nowMs = Date.now()
     const nowIso = formatIsoWib(new Date(nowMs))
-    const expiresAt = new Date(nowMs + AUTO_EXPIRE_MS).toISOString()
+    const expiresAt = computeBookingExpiresAt(tanggal, jamMulai, nowMs)
     const existingCodes = new Set(db.bookings.map((item) => item.kode_booking))
     const newBooking: MockBooking = {
       id: generateId(),
