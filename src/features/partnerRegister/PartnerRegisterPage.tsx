@@ -15,6 +15,7 @@ import {
   getFriendlyErrorMessage,
   isApiError,
   queryKeys,
+  isPartnerRegisterEnabled,
   registerPartner,
   type AuthMeResponse,
   type PartnerCategory,
@@ -234,6 +235,35 @@ export function PartnerRegisterPage() {
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  if (!isPartnerRegisterEnabled()) {
+    return (
+      <div className="bg-background text-foreground flex min-h-svh items-center justify-center px-4">
+        <div className="border-border w-full max-w-md space-y-4 rounded-3xl border p-6 text-center shadow-xs">
+          <BrandLogo size="md" className="mx-auto" />
+          <h1 className="text-lg font-bold">Pendaftaran mitra belum tersedia</h1>
+          <p className="text-muted-foreground text-sm">
+            Server produksi belum menyediakan endpoint pendaftaran usaha. Silakan masuk jika akun
+            mitra Anda sudah aktif.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <Link
+              to="/admin/login"
+              className="bg-brand-accent text-brand-accent-foreground inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold"
+            >
+              Masuk sebagai mitra
+            </Link>
+            <Link
+              to="/"
+              className="border-border inline-flex min-h-11 items-center justify-center rounded-full border px-5 text-sm font-semibold"
+            >
+              Kembali ke beranda
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (

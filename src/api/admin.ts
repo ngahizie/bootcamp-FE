@@ -47,42 +47,67 @@ export function updateBookingStatus(
   })
 }
 
-export function getAdminServices(): Promise<AdminService[]> {
-  return apiRequest<AdminService[]>('/admin/services')
+function unwrapAdminPayload<T>(payload: unknown, key: string): T {
+  if (payload && typeof payload === 'object' && key in payload) {
+    const wrapped = (payload as Record<string, T | undefined>)[key]
+    if (wrapped !== undefined) {
+      return wrapped
+    }
+  }
+  return payload as T
 }
 
-export function createAdminService(payload: CreateServiceRequest): Promise<AdminService> {
-  return apiRequest<AdminService>('/admin/services', {
+export async function getAdminServices(): Promise<AdminService[]> {
+  const payload = await apiRequest<AdminService[] | { services?: AdminService[] | null }>(
+    '/admin/services',
+  )
+  const list = unwrapAdminPayload<AdminService[] | null>(payload, 'services')
+  return Array.isArray(list) ? list : []
+}
+
+export async function createAdminService(payload: CreateServiceRequest): Promise<AdminService> {
+  const data = await apiRequest<AdminService | { service?: AdminService }>('/admin/services', {
     method: 'POST',
     body: payload,
   })
+  return unwrapAdminPayload<AdminService>(data, 'service')
 }
 
-export function updateAdminService(
+export async function updateAdminService(
   id: string,
   payload: UpdateServiceRequest,
 ): Promise<AdminService> {
-  return apiRequest<AdminService>(`/admin/services/${encodeURIComponent(id)}`, {
+  const data = await apiRequest<AdminService | { service?: AdminService }>(
+    `/admin/services/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      body: payload,
+    },
+  )
+  return unwrapAdminPayload<AdminService>(data, 'service')
+}
+
+export async function toggleAdminService(id: string): Promise<AdminService> {
+  const data = await apiRequest<AdminService | { service?: AdminService }>(
+    `/admin/services/${encodeURIComponent(id)}/toggle`,
+    {
+      method: 'PATCH',
+    },
+  )
+  return unwrapAdminPayload<AdminService>(data, 'service')
+}
+
+export async function getAdminBusiness(): Promise<Business> {
+  const payload = await apiRequest<Business | { business?: Business }>('/admin/business')
+  return unwrapAdminPayload<Business>(payload, 'business')
+}
+
+export async function updateAdminBusiness(payload: UpdateBusinessRequest): Promise<Business> {
+  const data = await apiRequest<Business | { business?: Business }>('/admin/business', {
     method: 'PUT',
     body: payload,
   })
-}
-
-export function toggleAdminService(id: string): Promise<AdminService> {
-  return apiRequest<AdminService>(`/admin/services/${encodeURIComponent(id)}/toggle`, {
-    method: 'PATCH',
-  })
-}
-
-export function getAdminBusiness(): Promise<Business> {
-  return apiRequest<Business>('/admin/business')
-}
-
-export function updateAdminBusiness(payload: UpdateBusinessRequest): Promise<Business> {
-  return apiRequest<Business>('/admin/business', {
-    method: 'PUT',
-    body: payload,
-  })
+  return unwrapAdminPayload<Business>(data, 'business')
 }
 
 export function updateAdminStoreStatus(

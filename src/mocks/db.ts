@@ -34,6 +34,7 @@ export interface MockBooking {
   jumlah_tamu?: number | null
   expires_at?: string | null
   cancel_reason?: CancelReason | null
+  customer_id?: string | null
   created_at: string
   updated_at: string
 }

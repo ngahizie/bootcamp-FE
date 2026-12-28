@@ -25,7 +25,13 @@ import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getCustomerBookings, getFriendlyErrorMessage, isApiError, queryKeys } from '@/api'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { BrandLogo, EmptyState, ErrorState, LoadingSkeleton } from '@/components/shared'
+import {
+  BrandLogo,
+  EmptyState,
+  ErrorState,
+  LoadingSkeleton,
+  StatusBadge,
+} from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -43,7 +49,7 @@ import {
   type UmkmCategoryFilter,
   type UmkmSortOption,
 } from '@/data/umkmDirectory'
-import type { CustomerProfile } from '@/api'
+import type { BookingStatus, CustomerProfile } from '@/api'
 import {
   readCustomerSession,
   saveCustomerSession,
@@ -52,7 +58,7 @@ import {
 import { usePublicBusinessesQuery } from '@/features/public'
 import { CustomerActivitySection } from '@/features/public/CustomerActivitySection'
 import { formatDurasi, formatRupiah, formatTanggal } from '@/lib/format'
-import { normalizeWa } from '@/lib/phone'
+import { isValidWa, normalizeWa } from '@/lib/phone'
 import { evaluateStoreAvailability, readStoredBusinessesMap } from '@/lib/storeOperational'
 import { cn } from '@/lib/utils'
 
@@ -69,22 +75,9 @@ interface LocalBookingItem {
   tanggal?: string
   jam_mulai?: string
   jam_selesai?: string
+  waktu_mulai?: string
   businessName?: string
   serviceName?: string
-}
-
-const BOOKING_STATUS_LABEL: Readonly<Record<string, string>> = {
-  menunggu: 'Menunggu',
-  sedang_dilayani: 'Sedang Dilayani',
-  selesai: 'Selesai',
-  batal: 'Batal',
-}
-
-const BOOKING_STATUS_CLASS: Readonly<Record<string, string>> = {
-  menunggu: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-  sedang_dilayani: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-  selesai: 'bg-muted text-muted-foreground',
-  batal: 'bg-destructive/10 text-destructive',
 }
 
 const DEFAULT_BANDUNG_COORDS: Coordinates = {
@@ -207,7 +200,7 @@ export function HomePage() {
   )
   const customerUser = customerAuth ? customerAuth.customer : fallbackCustomer
   const needsOnboarding = Boolean(
-    customerUser && (customerUser.needs_profile_completion || !customerUser.telepon.trim()),
+    customerUser && (customerUser.needs_profile_completion || !(customerUser.telepon ?? '').trim()),
   )
   const [loginModalOpen, setLoginModalOpen] = useState(false)
   const [dismissedOnboarding, setDismissedOnboarding] = useState(false)
@@ -247,6 +240,7 @@ export function HomePage() {
       tanggal: item.tanggal,
       jam_mulai: item.jam_mulai,
       jam_selesai: item.jam_selesai,
+      waktu_mulai: item.waktu_mulai,
       businessName: item.nama_usaha,
       serviceName: item.nama_layanan,
     }))
@@ -307,6 +301,12 @@ export function HomePage() {
     const kota = effectiveKota.trim() || undefined
     if (!nama || !email || !telepon) {
       const msg = 'Nama, email, dan nomor telepon wajib diisi.'
+      setProfileErrorMsg(msg)
+      toast.error(msg)
+      return
+    }
+    if (!isValidWa(telepon)) {
+      const msg = 'Nomor WhatsApp tidak valid (gunakan 08xx atau 628xx).'
       setProfileErrorMsg(msg)
       toast.error(msg)
       return
@@ -974,9 +974,14 @@ export function HomePage() {
                     <div className="space-y-2.5">
                       {myTickets.map((booking) => {
                         const statusKey = booking.status ?? 'menunggu'
-                        const statusLabel = BOOKING_STATUS_LABEL[statusKey] ?? statusKey
-                        const statusClass =
-                          BOOKING_STATUS_CLASS[statusKey] ?? 'bg-muted text-muted-foreground'
+                        const scheduleDate =
+                          booking.tanggal ??
+                          (booking.waktu_mulai ? booking.waktu_mulai.slice(0, 10) : undefined)
+                        const scheduleTime =
+                          booking.jam_mulai ??
+                          (booking.waktu_mulai && booking.waktu_mulai.length >= 16
+                            ? booking.waktu_mulai.slice(11, 16)
+                            : undefined)
                         return (
                           <Link
                             key={booking.id}
@@ -989,24 +994,17 @@ export function HomePage() {
                                 <span className="text-foreground font-mono text-sm font-bold">
                                   #{booking.kode_booking}
                                 </span>
-                                <span
-                                  className={cn(
-                                    'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                                    statusClass,
-                                  )}
-                                >
-                                  {statusLabel}
-                                </span>
+                                <StatusBadge status={statusKey as BookingStatus} />
                               </div>
                               <p className="text-foreground truncate text-sm font-semibold">
                                 {booking.businessName ?? 'Reservasi UMKM'}
                                 {booking.serviceName ? ` • ${booking.serviceName}` : ''}
                               </p>
-                              {booking.tanggal ? (
+                              {scheduleDate ? (
                                 <p className="text-muted-foreground truncate text-xs tabular-nums">
-                                  {formatSafeTanggal(booking.tanggal)}
-                                  {booking.jam_mulai
-                                    ? ` • ${booking.jam_mulai}${booking.jam_selesai ? `–${booking.jam_selesai}` : ''}`
+                                  {formatSafeTanggal(scheduleDate)}
+                                  {scheduleTime
+                                    ? ` • ${scheduleTime}${booking.jam_selesai ? `–${booking.jam_selesai}` : ''}`
                                     : ''}
                                 </p>
                               ) : null}

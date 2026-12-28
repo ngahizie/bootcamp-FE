@@ -125,7 +125,8 @@ export function AdminDashboardPage({
   const statusMutation = useUpdateBookingStatusMutation()
 
   const storeStatusMutation = useMutation({
-    mutationFn: (action: StoreStatusAction) => updateAdminStoreStatus({ action, date: todayWib }),
+    mutationFn: (action: StoreStatusAction) =>
+      updateAdminStoreStatus({ action, date: getTodayWIB() }),
     onSuccess: (res, action) => {
       queryClient.setQueryData(queryKeys.adminBusiness, res.business)
       void queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
@@ -560,6 +561,7 @@ export function AdminDashboardPage({
         onOpenChange={setWalkInOpen}
         businessSlug={resolvedBusinessSlug}
         defaultDate={selectedDate}
+        isTableCapacity={isTableCapacity}
         onCreated={(created) => {
           if (created.tanggal !== selectedDate) {
             setSelectedDate(created.tanggal)

@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest'
 import type { BookingStatus } from '@/api/types'
 import {
   BOOKING_STATUS_META,
+  BOOKING_STATUS_TRANSITIONS,
   canTransition,
-  getAllowedTransitions,
-  getStatusBadgeClass,
-  getStatusLabel,
   isActiveStatus,
   isTerminalStatus,
 } from '@/lib/status'
@@ -31,10 +29,10 @@ describe('booking status state machine', () => {
   })
 
   it('exposes allowed transitions list per status', () => {
-    expect(getAllowedTransitions('menunggu')).toEqual(['sedang_dilayani', 'batal'])
-    expect(getAllowedTransitions('sedang_dilayani')).toEqual(['selesai', 'batal'])
-    expect(getAllowedTransitions('selesai')).toEqual([])
-    expect(getAllowedTransitions('batal')).toEqual([])
+    expect(BOOKING_STATUS_TRANSITIONS.menunggu).toEqual(['sedang_dilayani', 'batal'])
+    expect(BOOKING_STATUS_TRANSITIONS.sedang_dilayani).toEqual(['selesai', 'batal'])
+    expect(BOOKING_STATUS_TRANSITIONS.selesai).toEqual([])
+    expect(BOOKING_STATUS_TRANSITIONS.batal).toEqual([])
   })
 
   it('classifies active and terminal statuses accurately', () => {
@@ -50,13 +48,13 @@ describe('booking status state machine', () => {
   })
 
   it('provides non-empty label and badge classes for every status', () => {
-    expect(getStatusLabel('menunggu')).toBe('Menunggu')
-    expect(getStatusLabel('sedang_dilayani')).toBe('Sedang Dilayani')
-    expect(getStatusLabel('selesai')).toBe('Selesai')
-    expect(getStatusLabel('batal')).toBe('Batal')
+    expect(BOOKING_STATUS_META.menunggu.label).toBe('Menunggu')
+    expect(BOOKING_STATUS_META.sedang_dilayani.label).toBe('Sedang Dilayani')
+    expect(BOOKING_STATUS_META.selesai.label).toBe('Selesai')
+    expect(BOOKING_STATUS_META.batal.label).toBe('Batal')
 
     for (const status of ALL_STATUSES) {
-      expect(getStatusBadgeClass(status).length).toBeGreaterThan(0)
+      expect(BOOKING_STATUS_META[status].badgeClass.length).toBeGreaterThan(0)
       expect(BOOKING_STATUS_META[status].dotClass.length).toBeGreaterThan(0)
     }
   })

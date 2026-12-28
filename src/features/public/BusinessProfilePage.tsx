@@ -333,10 +333,10 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
                     size="lg"
                     className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 rounded-full px-6 font-semibold shadow-xs"
                   >
-                    <a href={bookingBaseUrl}>
+                    <Link to={bookingBaseUrl}>
                       <CalendarPlusIcon className="size-4" aria-hidden="true" />
                       Booking Sekarang
-                    </a>
+                    </Link>
                   </Button>
                 )}
                 {whatsappUrl ? (

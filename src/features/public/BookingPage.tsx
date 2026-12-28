@@ -171,7 +171,7 @@ export function BookingPage({
       form.setValue('nama_pelanggan', customer.nama, { shouldValidate: true })
     }
     if (!form.getValues('no_wa').trim()) {
-      form.setValue('no_wa', customer.telepon, { shouldValidate: true })
+      form.setValue('no_wa', customer.telepon ?? '', { shouldValidate: true })
     }
   }, [customerAuth?.customer, form])
 

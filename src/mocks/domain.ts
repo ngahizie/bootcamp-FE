@@ -1,10 +1,14 @@
 import type { BookingStatus, Business, HolidayReason, Slot } from '@/api/types'
+import { normalizeWa as normalizeWaLib } from '@/lib/phone'
+import { canTransition, isActiveStatus } from '@/lib/status'
 import { parseBlockedTimeRange } from '@/lib/storeOperational'
-
-/**
- * Helper domain lokal untuk MSW mock sebelum utilitas FE-03 (`src/lib/{time,slot,phone,status}.ts`)
- * tersedia di branch main. Setelah FE-03 di-merge, file ini bisa diganti menjadi import dari `@/lib/*`.
- */
+import {
+  addDaysToYmd,
+  getWeekdayFromDateString,
+  isValidDateString as isValidDateStringLib,
+  minutesToTime as minutesToTimeLib,
+  timeToMinutes as timeToMinutesLib,
+} from '@/lib/time'
 
 export const WIB_TIMEZONE = 'Asia/Jakarta'
 export const SLOT_GRANULARITY_MINUTES = 15
@@ -13,9 +17,6 @@ export const MAX_ACTIVE_BOOKINGS_PER_WA_PER_DATE = 3
 export const BOOKING_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 export const BOOKING_CODE_LENGTH = 6
 
-const WA_REGEX = /^628[0-9]{8,12}$/
-const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/
-const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/
 const ALLOWED_GMAPS_HOSTS = new Set([
   'maps.google.com',
   'www.google.com',
@@ -91,61 +92,33 @@ export function formatIsoWib(now: Date = new Date()): string {
 }
 
 export function isValidDateString(value: string): boolean {
-  const match = DATE_REGEX.exec(value)
-  if (!match) {
-    return false
-  }
-  const year = Number.parseInt(match[1], 10)
-  const month = Number.parseInt(match[2], 10)
-  const day = Number.parseInt(match[3], 10)
-  const parsed = new Date(Date.UTC(year, month - 1, day))
-  return (
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-  )
+  return isValidDateStringLib(value)
 }
 
 export function getWeekday(dateStr: string): number {
-  const match = DATE_REGEX.exec(dateStr)
-  if (!match) {
-    return -1
-  }
-  const year = Number.parseInt(match[1], 10)
-  const month = Number.parseInt(match[2], 10)
-  const day = Number.parseInt(match[3], 10)
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+  return isValidDateStringLib(dateStr) ? getWeekdayFromDateString(dateStr) : -1
 }
 
 export function addDays(dateStr: string, days: number): string {
-  const match = DATE_REGEX.exec(dateStr)
-  if (!match) {
-    return dateStr
-  }
-  const year = Number.parseInt(match[1], 10)
-  const month = Number.parseInt(match[2], 10)
-  const day = Number.parseInt(match[3], 10)
-  const target = new Date(Date.UTC(year, month - 1, day + days))
-  const y = String(target.getUTCFullYear()).padStart(4, '0')
-  const m = String(target.getUTCMonth() + 1).padStart(2, '0')
-  const d = String(target.getUTCDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  return isValidDateStringLib(dateStr) ? addDaysToYmd(dateStr, days) : dateStr
 }
 
 export function timeToMinutes(hhmm: string): number | null {
-  const match = TIME_REGEX.exec(hhmm)
-  if (!match) {
+  try {
+    return timeToMinutesLib(hhmm)
+  } catch {
     return null
   }
-  const hours = Number.parseInt(match[1], 10)
-  const minutes = Number.parseInt(match[2], 10)
-  return hours * 60 + minutes
 }
 
 export function minutesToTime(totalMinutes: number): string {
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+  try {
+    return minutesToTimeLib(totalMinutes)
+  } catch {
+    const hours = Math.floor(totalMinutes / 60)
+    const minutes = totalMinutes % 60
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+  }
 }
 
 export function rangesOverlap(startA: number, endA: number, startB: number, endB: number): boolean {
@@ -153,7 +126,7 @@ export function rangesOverlap(startA: number, endA: number, startB: number, endB
 }
 
 export function isActiveBookingStatus(status: BookingStatus): boolean {
-  return status === 'menunggu' || status === 'sedang_dilayani'
+  return isActiveStatus(status)
 }
 
 export function getHolidayStatus(
@@ -296,24 +269,7 @@ export function generateSlots(
 }
 
 export function normalizeWa(raw: string): string | null {
-  const cleaned = raw.trim().replace(/[\s\-()]/g, '')
-  if (!cleaned) {
-    return null
-  }
-
-  let normalized = cleaned
-  if (normalized.startsWith('+')) {
-    normalized = normalized.slice(1)
-  }
-  if (normalized.startsWith('08')) {
-    normalized = `62${normalized.slice(1)}`
-  }
-
-  if (!WA_REGEX.test(normalized)) {
-    return null
-  }
-
-  return normalized
+  return normalizeWaLib(raw)
 }
 
 export function maskWa(normalized: string | null): string {
@@ -345,15 +301,8 @@ export function generateBookingCode(existingCodes: Set<string>): string {
   throw new Error('Gagal membuat kode booking unik')
 }
 
-const VALID_TRANSITIONS: Record<BookingStatus, ReadonlyArray<BookingStatus>> = {
-  menunggu: ['sedang_dilayani', 'batal'],
-  sedang_dilayani: ['selesai', 'batal'],
-  selesai: [],
-  batal: [],
-}
-
 export function isValidStatusTransition(from: BookingStatus, to: BookingStatus): boolean {
-  return VALID_TRANSITIONS[from].includes(to)
+  return canTransition(from, to)
 }
 
 export function isValidGmapsUrl(raw: string): boolean {

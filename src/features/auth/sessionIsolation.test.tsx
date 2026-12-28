@@ -8,6 +8,7 @@ import * as api from '@/api'
 import { queryKeys } from '@/api'
 import { CustomerAuthProvider } from '@/features/customerAuth'
 import { DEMO_ACCOUNTS, resetDb } from '@/mocks/db'
+import { setMockDelayEnabled } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { AppRoutes } from '@/routes'
 import { AuthProvider } from './AuthProvider'
@@ -75,6 +76,7 @@ function mockAdminAuthenticated() {
 
 describe('Isolasi sesi pelanggan & admin (#51)', () => {
   beforeAll(() => {
+    setMockDelayEnabled(false)
     server.listen()
   })
 
@@ -94,6 +96,7 @@ describe('Isolasi sesi pelanggan & admin (#51)', () => {
   })
 
   afterAll(() => {
+    setMockDelayEnabled(true)
     server.close()
   })
 

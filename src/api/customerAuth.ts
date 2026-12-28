@@ -4,7 +4,7 @@ export interface CustomerProfile {
   id: string
   nama: string
   email: string
-  telepon: string
+  telepon: string | null
   kota?: string
   provider?: 'local' | 'google'
   is_new_user?: boolean
