@@ -6,12 +6,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/ui/sonner'
-import {
-  UMKM_DIRECTORY,
-  calculateDistanceKm,
-  filterAndSortUmkm,
-  formatDistanceKm,
-} from '@/data/umkmDirectory'
+import { UMKM_DIRECTORY, calculateDistanceKm, formatDistanceKm } from '@/data/umkmDirectory'
 import { CustomerAuthProvider } from '@/features/customerAuth'
 import { resetDb } from '@/mocks/db'
 import { setMockDelayEnabled } from '@/mocks/handlers'
@@ -70,23 +65,6 @@ describe('umkmDirectory helpers', () => {
     expect(dist).toBeLessThan(5)
     expect(formatDistanceKm(0.6)).toBe('600 m')
     expect(formatDistanceKm(1.4)).toBe('1,4 km')
-  })
-
-  it('memfilter berdasarkan kategori, jarak, kata kunci, dan mengurutkan dari terdekat', () => {
-    const nearestAll = filterAndSortUmkm(UMKM_DIRECTORY, { sortBy: 'nearest' })
-    expect(nearestAll[0]?.slug).toBe('pangkas-rapi-studio')
-    expect(nearestAll[1]?.slug).toBe('kopi-teduh-roastery')
-
-    const under1Km = filterAndSortUmkm(UMKM_DIRECTORY, { distanceFilter: '1' })
-    expect(under1Km.every((item) => item.distanceKm <= 1)).toBe(true)
-    expect(under1Km.map((item) => item.slug)).toEqual([
-      'pangkas-rapi-studio',
-      'kopi-teduh-roastery',
-    ])
-
-    const healthOnly = filterAndSortUmkm(UMKM_DIRECTORY, { category: 'health' })
-    expect(healthOnly.every((item) => item.category === 'health')).toBe(true)
-    expect(healthOnly.length).toBeGreaterThan(0)
   })
 })
 

@@ -5,6 +5,7 @@ import { HttpResponse, http } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { toast } from 'sonner'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CustomerAuthProvider } from '@/features/customerAuth'
 import { resetDb } from '@/mocks/db'
 import { addDays, getNowWib, getWeekday } from '@/mocks/domain'
 import { setMockDelayEnabled } from '@/mocks/handlers'
@@ -68,7 +69,9 @@ function renderBookingPage(props: BookingPageProps = {}) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <BookingPage {...props} />
+        <CustomerAuthProvider>
+          <BookingPage {...props} />
+        </CustomerAuthProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -80,6 +83,7 @@ describe('BookingPage', () => {
   })
 
   beforeEach(() => {
+    window.localStorage.clear()
     setMockDelayEnabled(false)
     resetDb()
     vi.spyOn(toast, 'error').mockImplementation(() => '')
@@ -343,5 +347,77 @@ describe('BookingPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Konfirmasi Booking' }))
     expect(await screen.findByText('3. Jam Kedatangan & Jumlah Tamu')).toBeInTheDocument()
+  })
+
+  it('does not trigger premature no_wa error when logged-in customer has empty telepon', async () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-google-empty-phone',
+        nama: 'Rina Google',
+        email: 'rina@gmail.com',
+        telepon: '',
+        provider: 'google',
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderBookingPage({
+      slug: 'pangkas-rapi-studio',
+      initialServiceId: '11111111-aaaa-4111-8111-000000000001',
+    })
+
+    expect(await screen.findByText('2. Pilih Tanggal')).toBeInTheDocument()
+    await selectOpenDateInCalendar(user, [1])
+
+    const slotButtons = await screen.findAllByRole('button', { name: /^\d{2}:\d{2}$/ })
+    await user.click(slotButtons[0])
+
+    expect(await screen.findByText('4. Data Pelanggan')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nama Lengkap')).toHaveValue('Rina Google')
+    expect(screen.getByLabelText('Nomor WhatsApp')).toHaveValue('')
+    expect(screen.queryByText(/nomor whatsapp wajib diisi/i)).not.toBeInTheDocument()
+  })
+
+  it('maps 400 validation error with details.field format back to step 4', async () => {
+    const user = userEvent.setup()
+
+    server.use(
+      http.post('*/api/v1/bookings', () =>
+        HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Format nomor WhatsApp tidak valid di server.',
+              details: {
+                field: 'no_wa',
+              },
+            },
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+
+    renderBookingPage({
+      slug: 'pangkas-rapi-studio',
+      initialServiceId: '11111111-aaaa-4111-8111-000000000001',
+    })
+
+    expect(await screen.findByText('2. Pilih Tanggal')).toBeInTheDocument()
+    await selectOpenDateInCalendar(user, [1])
+
+    const slotButtons = await screen.findAllByRole('button', { name: /^\d{2}:\d{2}$/ })
+    await user.click(slotButtons[0])
+    await user.type(screen.getByLabelText('Nama Lengkap'), 'Rina Kusuma')
+    await user.type(screen.getByLabelText('Nomor WhatsApp'), '081234567890')
+    await user.click(screen.getByRole('button', { name: 'Lanjut ke Ringkasan' }))
+    await user.click(await screen.findByRole('button', { name: 'Konfirmasi Booking' }))
+
+    expect(await screen.findByText('4. Data Pelanggan')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Format nomor WhatsApp tidak valid di server.'),
+    ).toBeInTheDocument()
   })
 })
