@@ -8,6 +8,7 @@ import * as api from '@/api'
 import { queryKeys } from '@/api'
 import { CustomerAuthProvider } from '@/features/customerAuth'
 import { DEMO_ACCOUNTS, resetDb } from '@/mocks/db'
+import { setMockDelayEnabled } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { AppRoutes } from '@/routes'
 import { AuthProvider } from './AuthProvider'
@@ -75,6 +76,7 @@ function mockAdminAuthenticated() {
 
 describe('Isolasi sesi pelanggan & admin (#51)', () => {
   beforeAll(() => {
+    setMockDelayEnabled(false)
     server.listen()
   })
 
@@ -94,6 +96,7 @@ describe('Isolasi sesi pelanggan & admin (#51)', () => {
   })
 
   afterAll(() => {
+    setMockDelayEnabled(true)
     server.close()
   })
 
@@ -213,7 +216,7 @@ describe('Isolasi sesi pelanggan & admin (#51)', () => {
     await user.type(screen.getByLabelText(/^email$/i), 'siti@example.com')
     await user.type(screen.getByLabelText(/nomor telepon/i), '081222333444')
     await user.type(screen.getByLabelText(/^password$/i), 'rahasia123')
-    await user.type(screen.getByLabelText(/konfirmasi password/i), 'rahasia123')
+    await user.type(screen.getByLabelText(/ulangi password/i), 'rahasia123')
     await user.click(screen.getByRole('button', { name: /^daftar$/i }))
 
     await waitFor(() => {

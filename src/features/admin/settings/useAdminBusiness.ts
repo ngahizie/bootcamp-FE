@@ -23,6 +23,7 @@ export function useUpdateAdminBusinessMutation() {
       queryClient.setQueryData(queryKeys.adminBusiness, updatedBusiness)
       void queryClient.invalidateQueries({ queryKey: queryKeys.business(updatedBusiness.slug) })
       void queryClient.invalidateQueries({ queryKey: ['slots', updatedBusiness.slug] })
+      void queryClient.invalidateQueries({ queryKey: ['public', 'businesses'] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.authMe })
     },
   })

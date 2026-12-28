@@ -538,13 +538,17 @@ export const handlers = [
         deskripsi: biz.deskripsi,
         alamat: biz.alamat,
         area: meta?.area ?? null,
-        category: meta?.category ?? null,
+        category: meta?.category ?? biz.category ?? null,
         rating: meta?.rating ?? 4.8,
         starting_price: meta?.startingPrice ?? null,
         image_url: biz.foto_utama ?? meta?.imageUrl ?? null,
         lat: bizLat,
         lng: bizLng,
         distance_km: distanceKm,
+        status_toko: biz.status_toko ?? 'open',
+        tutup_sampai_tanggal: biz.tutup_sampai_tanggal ?? null,
+        hari_libur_rutin: biz.hari_libur_rutin,
+        tanggal_libur_khusus: biz.tanggal_libur_khusus,
       }
     })
 
@@ -784,6 +788,7 @@ export const handlers = [
       jumlah_tamu: jumlahTamu,
       expires_at: expiresAt,
       cancel_reason: null,
+      customer_id: readMockCustomerSession()?.id ?? null,
       created_at: nowIso,
       updated_at: nowIso,
     }
@@ -1074,6 +1079,20 @@ export const handlers = [
       return validation.response
     }
 
+    if (
+      tableMode &&
+      jumlahTamu !== null &&
+      validation.service.max_guests &&
+      jumlahTamu > validation.service.max_guests
+    ) {
+      return fail(
+        400,
+        'VALIDATION_ERROR',
+        `Jumlah tamu melebihi kapasitas meja (maksimal ${validation.service.max_guests} orang)`,
+        { jumlah_tamu: `Maksimal ${validation.service.max_guests} orang` },
+      )
+    }
+
     const nowMs = Date.now()
     const nowIso = formatIsoWib(new Date(nowMs))
     const expiresAt = computeBookingExpiresAt(tanggal, jamMulai, nowMs)
@@ -1185,7 +1204,7 @@ export const handlers = [
         return toAdminService(service, Math.max(0, totalTables - activeCount))
       })
 
-    return ok(services)
+    return ok({ services })
   }),
 
   http.post('*/api/v1/admin/services', async ({ request }) => {
@@ -1257,7 +1276,7 @@ export const handlers = [
     db.services.push(created)
     saveDb(db)
 
-    return ok(toAdminService(created), 201)
+    return ok({ service: toAdminService(created) }, 201)
   }),
 
   http.put('*/api/v1/admin/services/:id', async ({ params, request }) => {
@@ -1333,7 +1352,7 @@ export const handlers = [
     service.updated_at = formatIsoWib()
     saveDb(db)
 
-    return ok(toAdminService(service))
+    return ok({ service: toAdminService(service) })
   }),
 
   http.patch('*/api/v1/admin/services/:id/toggle', async ({ params }) => {
@@ -1356,7 +1375,7 @@ export const handlers = [
     service.updated_at = formatIsoWib()
     saveDb(db)
 
-    return ok(toAdminService(service))
+    return ok({ service: toAdminService(service) })
   }),
 
   // 4.5 Pengaturan Usaha
@@ -1366,7 +1385,7 @@ export const handlers = [
     if (!auth) {
       return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
     }
-    return ok(auth.business)
+    return ok({ business: auth.business })
   }),
 
   http.put('*/api/v1/admin/business', async ({ request }) => {
@@ -1539,7 +1558,7 @@ export const handlers = [
 
     saveDb(db)
 
-    return ok(business)
+    return ok({ business })
   }),
 
   http.patch('*/api/v1/admin/business/status', async ({ request }) => {
@@ -1582,6 +1601,7 @@ export const handlers = [
           isActiveBookingStatus(booking.status)
         ) {
           booking.status = 'batal'
+          booking.cancel_reason = 'store_closed'
           booking.updated_at = nowIso
           cancelledCount += 1
         }
@@ -1605,7 +1625,7 @@ export const handlers = [
   }),
 
   // --- Customer Auth (SIRAM Pelanggan) ---
-  http.post('/api/v1/public/customers/register', async ({ request }) => {
+  http.post('*/api/v1/public/customers/register', async ({ request }) => {
     await maybeDelay()
     const body = (await request.json().catch(() => null)) as {
       nama?: string
@@ -1654,7 +1674,7 @@ export const handlers = [
     return ok({ customer: profile }, 201)
   }),
 
-  http.post('/api/v1/public/customers/login', async ({ request }) => {
+  http.post('*/api/v1/public/customers/login', async ({ request }) => {
     await maybeDelay()
     const body = (await request.json().catch(() => null)) as {
       identifier?: string
@@ -1684,13 +1704,14 @@ export const handlers = [
       nama: found.nama,
       email: found.email,
       telepon: found.telepon,
+      kota: found.kota,
       provider: found.provider,
     }
     saveMockCustomerSession(profile)
     return ok({ customer: profile })
   }),
 
-  http.post('/api/v1/public/customers/google', async ({ request }) => {
+  http.post('*/api/v1/public/customers/google', async ({ request }) => {
     await maybeDelay()
     const body = (await request.json().catch(() => null)) as { code?: string } | null
     if (!body?.code?.trim()) {
@@ -1743,7 +1764,7 @@ export const handlers = [
     return ok({ customer: profile })
   }),
 
-  http.get('/api/v1/public/customers/me', async () => {
+  http.get('*/api/v1/public/customers/me', async () => {
     await maybeDelay()
     const session = readMockCustomerSession()
     if (!session) {
@@ -1752,7 +1773,7 @@ export const handlers = [
     return ok({ customer: session })
   }),
 
-  http.patch('/api/v1/public/customers/me', async ({ request }) => {
+  http.patch('*/api/v1/public/customers/me', async ({ request }) => {
     await maybeDelay()
     const session = readMockCustomerSession()
     if (!session) {
@@ -1800,7 +1821,7 @@ export const handlers = [
     return ok({ customer: updated })
   }),
 
-  http.post('/api/v1/public/customers/logout', async () => {
+  http.post('*/api/v1/public/customers/logout', async () => {
     await maybeDelay()
     saveMockCustomerSession(null)
     return ok({ message: 'Berhasil keluar' })
@@ -2053,9 +2074,21 @@ export const handlers = [
   // GET /api/v1/public/customers/bookings — Riwayat aktivitas antrean pelanggan (FE-34 / BE-28)
   http.get('*/api/v1/public/customers/bookings', async () => {
     await maybeDelay()
+    const session = readMockCustomerSession()
+    if (!session) {
+      return fail(401, 'UNAUTHORIZED', 'Sesi Anda telah berakhir. Silakan masuk kembali.')
+    }
     const db = getDb()
     expireOverdueBookings(db)
+    const sessionPhone = session.telepon ? (normalizeWa(session.telepon) ?? session.telepon) : null
     const items: CustomerBookingItem[] = db.bookings
+      .filter((booking) => {
+        if (booking.customer_id && booking.customer_id === session.id) {
+          return true
+        }
+        const bookingPhone = booking.no_wa ? (normalizeWa(booking.no_wa) ?? booking.no_wa) : null
+        return Boolean(sessionPhone && bookingPhone && sessionPhone === bookingPhone)
+      })
       .slice()
       .sort((a, b) => {
         const keyA = `${a.tanggal}T${a.jam_mulai}`

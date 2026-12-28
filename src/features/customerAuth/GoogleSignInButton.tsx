@@ -36,7 +36,7 @@ export function GoogleSignInButton({
       variant="outline"
       disabled={disabled}
       onClick={handleGoogleClick}
-      className="min-h-11 w-full gap-2.5 rounded-full font-semibold"
+      className="min-h-12 w-full gap-2.5 rounded-2xl border-[#E4DCCF] bg-[#FFFCF7] font-semibold"
     >
       <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
         <path

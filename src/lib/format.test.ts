@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatDurasi, formatRupiah, formatTanggal } from '@/lib/format'
+import { formatDurasi, formatRupiah, formatSafeTanggal, formatTanggal } from '@/lib/format'
 
 describe('format utilities', () => {
   it('formats rupiah integers without decimals', () => {
@@ -16,6 +16,13 @@ describe('format utilities', () => {
     expect(formatTanggal(new Date('2026-12-23T18:00:00Z'))).toBe('Kamis, 24 Desember 2026')
     expect(() => formatTanggal('2026-02-30')).toThrow()
     expect(() => formatTanggal(new Date('invalid'))).toThrow()
+  })
+
+  it('safely formats YYYY-MM-DD, ISO timestamps, and falls back on invalid strings', () => {
+    expect(formatSafeTanggal('2026-12-23')).toBe('Rabu, 23 Desember 2026')
+    expect(formatSafeTanggal('2026-12-28T00:00:00Z')).toBe('Senin, 28 Desember 2026')
+    expect(formatSafeTanggal('tanggal-tidak-valid')).toBe('tanggal-tidak-valid')
+    expect(formatSafeTanggal(new Date('invalid'))).toBe('')
   })
 
   it('formats durations in Indonesian', () => {

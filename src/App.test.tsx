@@ -33,7 +33,7 @@ describe('App', () => {
       </QueryProvider>,
     )
 
-    expect(screen.getByRole('heading', { name: /reservasi & antrean umkm/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /pesan tempat/i })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /pangkas rapi studio/i })).toHaveAttribute(
       'href',
       '/pangkas-rapi-studio',

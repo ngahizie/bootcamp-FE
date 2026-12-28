@@ -114,8 +114,7 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     renderHome()
 
     expect(screen.getByRole('status', { name: /memuat daftar umkm/i })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /reservasi & antrean umkm/i })).toBeInTheDocument()
-    expect(screen.getByRole('searchbox', { name: /cari umkm/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /pesan tempat/i })).toBeInTheDocument()
 
     const cards = await screen.findAllByTestId(/^umkm-card-/)
     expect(cards.length).toBe(UMKM_DIRECTORY.length)
@@ -128,8 +127,8 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
 
     await screen.findByTestId('umkm-card-pangkas-rapi-studio')
 
-    // Filter kategori Health
-    await user.click(screen.getByRole('button', { name: /health/i }))
+    // Filter kategori Klinik
+    await user.click(screen.getByRole('button', { name: /^klinik$/i }))
     expect(await screen.findByTestId('umkm-card-klinik-senyum-sehat')).toBeInTheDocument()
     expect(screen.getByTestId('umkm-card-klinik-fisioterapi-prima')).toBeInTheDocument()
     await waitFor(() => {
@@ -137,15 +136,16 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     })
 
     // Filter kategori Restaurant & Cafe
-    await user.click(screen.getByRole('button', { name: /resto & cafe/i }))
+    await user.click(screen.getByRole('button', { name: /^kafe$/i }))
     expect(await screen.findByTestId('umkm-card-kopi-teduh-roastery')).toBeInTheDocument()
     expect(screen.getByTestId('umkm-card-saung-sunda-asri')).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.queryByTestId('umkm-card-klinik-senyum-sehat')).not.toBeInTheDocument()
     })
 
-    // Reset filter lalu uji urutan Rating Tertinggi dan searchbar
+    // Reset filter lalu uji urutan Rating Tertinggi dan searchbar di tab Tempat
     await user.click(screen.getByRole('button', { name: /reset filter/i }))
+    await user.click(screen.getByRole('button', { name: /^tempat$/i }))
     await user.click(screen.getByRole('button', { name: /rating tertinggi/i }))
 
     const searchInput = screen.getByRole('searchbox', { name: /cari umkm/i })
@@ -216,12 +216,12 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     expect(await screen.findByTestId('umkm-card-pangkas-rapi-studio')).toBeInTheDocument()
   })
 
-  it('berpindah tab navigasi bawah (Home, Tiket, Aktivitas, Akun), login pelanggan, dan cek tiket', async () => {
+  it('berpindah tab navigasi bawah (Beranda, Tempat, Tiket, Akun), login pelanggan, dan cek tiket', async () => {
     const user = userEvent.setup()
     renderHome()
 
-    // Sebelum login, header dan tab Aktivitas menampilkan tombol Masuk
-    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
+    // Sebelum login, tab Tiket menampilkan tombol Masuk
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
     const mainArea = screen.getByRole('main')
     expect(within(mainArea).getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
     expect(screen.queryByText(/belum ada aktivitas reservasi/i)).not.toBeInTheDocument()
@@ -247,7 +247,7 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     )
     renderHome()
 
-    expect(within(screen.getByRole('banner')).getByText('Budi Santoso')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Budi Santoso' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     expect(screen.getByRole('heading', { name: /budi santoso/i })).toBeInTheDocument()
     expect(screen.getByText('budi@example.com')).toBeInTheDocument()
@@ -258,12 +258,13 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     expect(screen.queryByRole('link', { name: /buka dashboard admin/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/daftar sebagai mitra/i)).not.toBeInTheDocument()
 
-    // Tab Aktivitas juga terbuka setelah login dan memuat data dari API mock
-    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
-    expect(screen.getByRole('heading', { name: /aktivitas antrean/i })).toBeInTheDocument()
-    const ticketLinks = await screen.findAllByRole('link', { name: /lihat tiket/i })
+    // Tab Tiket juga terbuka setelah login dan memuat data dari API mock
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
+    expect(screen.getByRole('heading', { name: /tiket saya/i })).toBeInTheDocument()
+    const ticketLinks = (await screen.findAllByRole('link')).filter((link) =>
+      /^\/ticket\/.+/.test(link.getAttribute('href') ?? ''),
+    )
     expect(ticketLinks.length).toBeGreaterThan(0)
-    expect(ticketLinks[0].getAttribute('href')).toMatch(/^\/ticket\/.+/)
 
     // Keluar dari akun kembali ke tombol Masuk
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
@@ -272,31 +273,16 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
       within(screen.getByRole('main')).getByRole('button', { name: /^masuk$/i }),
     ).toBeInTheDocument()
 
-    // Pindah ke tab Tiket: contoh resmi memakai kode seed BE, lalu submit kode booking
+    // Pindah ke tab Tiket (belum login -> tanpa akses cepat contoh, lalu submit kode booking)
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
-    expect(screen.getByRole('heading', { name: /cek status tiket/i })).toBeInTheDocument()
-    expect(screen.getByText(/contoh tiket \(klik untuk lihat\)/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '#INV-DEM237' })).toHaveAttribute(
-      'href',
-      '/ticket/INV-DEM237',
-    )
-    expect(screen.getByRole('link', { name: '#INV-DEM236' })).toHaveAttribute(
-      'href',
-      '/ticket/INV-DEM236',
-    )
+    expect(screen.getByRole('heading', { name: /tiket antrean/i })).toBeInTheDocument()
+    expect(screen.queryByText(/akses cepat/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '#INV-P6Q7R8' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '#INV-X9Y8Z7' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: '#INV-DEM237' }))
-    expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-DEM237')
-
-    cleanup()
-    renderHome()
-    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
-    await user.type(screen.getByLabelText(/kode booking tiket/i), '#inv-dem237')
+    await user.type(screen.getByLabelText(/kode booking tiket/i), '#inv-p6q7r8')
     await user.click(screen.getByRole('button', { name: /cek tiket/i }))
 
-    expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-DEM237')
+    expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-P6Q7R8')
   })
 
   it('menampilkan daftar kartu tiket persegi panjang saat pelanggan sudah login', async () => {
@@ -349,8 +335,7 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
 
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
 
-    expect(screen.getByText(/contoh tiket \(klik untuk lihat\)/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '#INV-DEM237' })).toBeInTheDocument()
+    expect(screen.queryByText(/akses cepat/i)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /tiket saya/i })).toBeInTheDocument()
 
     const ticketCard = await screen.findByTestId('ticket-card-INV-G8H9J2')
@@ -407,10 +392,9 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     expect(apiTicketCard).toHaveAttribute('href', '/ticket/INV-BE9988')
     expect(apiTicketCard).toHaveTextContent('Klinik Gigi Senyum Sehat')
 
-    // Tab Aktivitas juga merender daftar dari format { bookings } tanpa crash
-    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
-    expect(await screen.findByText('#INV-BE9988')).toBeInTheDocument()
-    expect(screen.getByText('Klinik Gigi Senyum Sehat')).toBeInTheDocument()
+    // Tab Tiket merender kartu dari format { bookings } tanpa crash
+    expect(apiTicketCard).toHaveTextContent('INV-BE9988')
+    expect(screen.getAllByText('Klinik Gigi Senyum Sehat').length).toBeGreaterThan(0)
   })
 
   it('menampilkan popup lengkapi data otomatis saat akun Google baru mendaftar', async () => {
@@ -502,18 +486,18 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     })
 
     // Domisili menggantikan teks default Bandung di halaman Home
-    expect(screen.getAllByText('Jakarta Selatan').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('Jakarta Selatan').length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText(/Bandung • Buah Batu/)).not.toBeInTheDocument()
 
     // Data langsung tampil di tab Akun
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     expect(screen.getByText('081298765432')).toBeInTheDocument()
-    expect(screen.getAllByText('Jakarta Selatan').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('Jakarta Selatan').length).toBeGreaterThanOrEqual(1)
 
     // Simulasi reload/remount — data tetap bertahan dari localStorage
     cleanup()
     renderHomeWithAuth()
-    expect(screen.getAllByText('Jakarta Selatan').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('Jakarta Selatan').length).toBeGreaterThanOrEqual(1)
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     expect(screen.getByText('081298765432')).toBeInTheDocument()
   })
@@ -554,7 +538,7 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     const user = userEvent.setup()
     renderHomeWithAuth()
 
-    await user.type(screen.getByLabelText(/nomor telepon \/ whatsapp/i), '07123456789')
+    await user.type(screen.getByLabelText(/nomor telepon \/ whatsapp/i), '081234567890')
     await user.type(screen.getByLabelText(/kota \/ area domisili/i), 'Surabaya')
     await user.click(screen.getByRole('button', { name: /simpan & lanjutkan/i }))
 
@@ -608,6 +592,47 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     expect(within(barberCard).getByRole('button', { name: /^tutup$/i })).toBeDisabled()
   })
 
+  it('menampilkan status toko tutup dari payload API publik tanpa mengandalkan localStorage', async () => {
+    window.localStorage.clear()
+    server.use(
+      http.get('*/api/v1/public/businesses', () => {
+        return HttpResponse.json({
+          success: true,
+          data: {
+            businesses: [
+              {
+                id: 'biz-prod-closed',
+                slug: 'pangkas-rapi-studio',
+                nama_usaha: 'Pangkas Rapi Studio',
+                deskripsi: 'Barbershop lokal',
+                alamat: 'Jl. Buah Batu No. 128',
+                area: 'Buah Batu',
+                category: 'fashion-style',
+                rating: 4.9,
+                starting_price: 35000,
+                image_url: null,
+                lat: -6.935,
+                lng: 107.622,
+                distance_km: 0.4,
+                status_toko: 'closed',
+                tutup_sampai_tanggal: null,
+                hari_libur_rutin: [],
+                tanggal_libur_khusus: [],
+              },
+            ],
+            total: 1,
+          },
+        })
+      }),
+    )
+
+    renderHome()
+
+    const barberCard = await screen.findByTestId('umkm-card-pangkas-rapi-studio')
+    expect(barberCard).toHaveAttribute('data-store-closed', 'true')
+    expect(within(barberCard).getByRole('button', { name: /^tutup$/i })).toBeDisabled()
+  })
+
   it('menampilkan empty state dan error retry di tab Aktivitas berdasarkan respons API', async () => {
     window.localStorage.setItem(
       'siram_customer_session_v1',
@@ -629,8 +654,8 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     )
 
     renderHome()
-    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
-    expect(await screen.findByText(/belum ada aktivitas reservasi/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
+    expect(await screen.findByText(/belum ada tiket aktif/i)).toBeInTheDocument()
 
     // Gunakan query baru untuk skenario error -> retry
     server.use(
@@ -656,12 +681,10 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
 
     cleanup()
     const freshRender = renderHome()
-    await user.click(within(freshRender.container).getByRole('button', { name: /^aktivitas$/i }))
-    expect(await within(freshRender.container).findByText('#API-123456')).toBeInTheDocument()
-    expect(within(freshRender.container).getByText('Pangkas Rapi Studio')).toBeInTheDocument()
-    expect(
-      within(freshRender.container).getByRole('link', { name: /lihat tiket/i }),
-    ).toHaveAttribute('href', '/ticket/API-123456')
+    await user.click(within(freshRender.container).getByRole('button', { name: /^tiket$/i }))
+    const apiCard = await within(freshRender.container).findByTestId('ticket-card-API-123456')
+    expect(apiCard).toHaveTextContent('Pangkas Rapi Studio')
+    expect(apiCard).toHaveAttribute('href', '/ticket/API-123456')
   })
 
   it('menampilkan pesan error spesifik di tab Aktivitas saat API gagal dan Coba Lagi tetap di Aktivitas lalu memuat ulang', async () => {
@@ -674,11 +697,10 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
       }),
     )
 
-    let attempt = 0
+    let allowSuccess = false
     server.use(
       http.get('*/api/v1/public/customers/bookings', () => {
-        attempt += 1
-        if (attempt === 1) {
+        if (!allowSuccess) {
           return HttpResponse.json(
             {
               success: false,
@@ -715,21 +737,22 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     const user = userEvent.setup()
     renderHome()
 
-    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
 
-    expect(await screen.findByText(/gagal memuat aktivitas antrean/i)).toBeInTheDocument()
+    expect(await screen.findByText(/gagal memuat tiket anda/i)).toBeInTheDocument()
     expect(
       screen.getByText('Layanan riwayat sedang sibuk, coba lagi sebentar.'),
     ).toBeInTheDocument()
 
+    allowSuccess = true
     await user.click(screen.getByRole('button', { name: /coba lagi/i }))
 
-    expect(await screen.findByText('#INV-RETRY1')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /aktivitas antrean/i })).toBeInTheDocument()
+    expect(await screen.findByTestId('ticket-card-INV-RETRY1')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /tiket saya/i })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /jelajahi umkm/i })).not.toBeInTheDocument()
   })
 
-  it('tidak crash di tab Aktivitas maupun Tiket saat BE mengirim status tak dikenal atau tanggal tidak standar', async () => {
+  it('tidak crash di tab Tiket saat BE mengirim status tak dikenal atau tanggal tidak standar', async () => {
     window.localStorage.setItem(
       'siram_customer_session_v1',
       JSON.stringify({
@@ -765,11 +788,9 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     const user = userEvent.setup()
     renderHome()
 
-    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
-    expect(await screen.findByText('#INV-WEIRD1')).toBeInTheDocument()
-    expect(screen.getByText('unknown_status')).toBeInTheDocument()
-
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
-    expect(await screen.findByText('#INV-WEIRD1')).toBeInTheDocument()
+    const weirdCard = await screen.findByTestId('ticket-card-INV-WEIRD1')
+    expect(weirdCard).toHaveTextContent('INV-WEIRD1')
+    expect(weirdCard).toHaveTextContent('Kafe Aneh')
   })
 })

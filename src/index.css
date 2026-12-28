@@ -136,6 +136,94 @@
   }
 }
 
+/* V4 customer shell: paper, ink, and queue-first layout */
+.siram-v4 {
+  --v4-green: #0b7a3e;
+  --v4-green-dark: #123524;
+  --v4-paper: #f3efe6;
+  --v4-card: #fffcf7;
+  --v4-ink: #1b241c;
+  --v4-muted: #6f675c;
+  --v4-line: #e4dccf;
+  --v4-soft: #e7f3eb;
+  --v4-nav: #123524;
+  --v4-nav-active: #1a6b3c;
+  --v4-nav-stroke: #3d9a62;
+  --v4-nav-idle: #c5d9cc;
+  --brand-accent: #0b7a3e;
+  --brand-accent-foreground: #fffcf7;
+  --background: #f3efe6;
+  --foreground: #1b241c;
+  --card: #fffcf7;
+  --card-foreground: #1b241c;
+  --muted: #ebe4d8;
+  --muted-foreground: #6f675c;
+  --border: #e4dccf;
+  --input: #e4dccf;
+  --ring: #0b7a3e;
+  --primary: #0b7a3e;
+  --primary-foreground: #fffcf7;
+  background-color: var(--v4-paper);
+  color: var(--v4-ink);
+}
+
+.siram-v4 .v4-card {
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+  border-radius: 1.25rem;
+}
+
+.siram-v4 .v4-chip {
+  min-height: 2.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--v4-line);
+  background: var(--v4-card);
+  color: var(--v4-ink);
+  padding: 0 0.9rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.siram-v4 .v4-chip[aria-pressed='true'] {
+  background: var(--v4-green-dark);
+  border-color: var(--v4-green-dark);
+  color: #fffcf7;
+}
+
+.siram-v4 .v4-slot {
+  min-height: 2rem;
+  border-radius: 0.7rem;
+  background: var(--v4-soft);
+  color: var(--v4-green-dark);
+  padding: 0 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.siram-v4 .v4-slot[data-active='true'] {
+  background: var(--v4-green);
+  color: #fffcf7;
+}
+
+.siram-v4 .v4-primary {
+  min-height: 3rem;
+  width: 100%;
+  border-radius: 1rem;
+  background: var(--v4-green);
+  color: #fffcf7;
+  font-weight: 700;
+}
+
+.siram-v4 .v4-input {
+  min-height: 3rem;
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid var(--v4-line);
+  background: var(--v4-card);
+  padding: 0 1rem;
+  color: var(--v4-ink);
+}
+
 /* Landing page tokens, native details accordion, and progressive scroll reveal */
 .siram-landing {
   --lp-bg: #fbfdfb;

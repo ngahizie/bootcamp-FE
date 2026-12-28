@@ -20,7 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { UMKM_DIRECTORY, formatDistanceKm } from '@/data/umkmDirectory'
-import { formatRupiah, formatTanggal } from '@/lib/format'
+import { formatRupiah, formatSafeTanggal } from '@/lib/format'
 import { waMeLink } from '@/lib/phone'
 import { evaluateStoreAvailability } from '@/lib/storeOperational'
 import { isTableCapacityBusiness } from '@/lib/bookingMode'
@@ -333,10 +333,10 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
                     size="lg"
                     className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 rounded-full px-6 font-semibold shadow-xs"
                   >
-                    <a href={bookingBaseUrl}>
+                    <Link to={bookingBaseUrl}>
                       <CalendarPlusIcon className="size-4" aria-hidden="true" />
                       Booking Sekarang
-                    </a>
+                    </Link>
                   </Button>
                 )}
                 {whatsappUrl ? (
@@ -487,7 +487,8 @@ export function BusinessProfilePage({ slug: slugProp }: BusinessProfilePageProps
                     </p>
                     {business.tanggal_libur_khusus.length > 0 ? (
                       <p className="text-muted-foreground text-xs">
-                        Libur khusus: {business.tanggal_libur_khusus.map(formatTanggal).join(', ')}
+                        Libur khusus:{' '}
+                        {business.tanggal_libur_khusus.map(formatSafeTanggal).join(', ')}
                       </p>
                     ) : null}
                   </div>

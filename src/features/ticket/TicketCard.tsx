@@ -1,38 +1,30 @@
 import {
   AlertTriangleIcon,
-  CalendarIcon,
-  CameraIcon,
   CheckIcon,
-  ClockIcon,
   CopyIcon,
   ExternalLinkIcon,
-  LayoutGridIcon,
   LinkIcon,
-  MapPinIcon,
-  PhoneIcon,
   PrinterIcon,
-  StickyNoteIcon,
   TimerIcon,
-  UserIcon,
-  UsersIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { Ticket } from '@/api'
 import { PriceTag, StatusBadge } from '@/components/shared'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { V4CodeMark } from '@/features/v4'
 import {
   formatCountdownMMSS,
   getCancelReasonLabel,
   getRemainingSecondsUntil,
 } from '@/lib/bookingMode'
-import { formatDurasi, formatTanggal } from '@/lib/format'
+import { formatDurasi, formatSafeTanggal } from '@/lib/format'
 import { isActiveStatus } from '@/lib/status'
 
 export interface TicketCardProps {
   ticket: Ticket
   ticketUrl?: string
+  photoUrl?: string | null
 }
 
 function isSafeHttpsUrl(raw: string | null): raw is string {
@@ -79,7 +71,7 @@ function getStatusHelperText(ticket: Ticket): string {
   }
 }
 
-export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
+export function TicketCard({ ticket, ticketUrl, photoUrl }: TicketCardProps) {
   const [copiedTarget, setCopiedTarget] = useState<'code' | 'link' | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const resetTimerRef = useRef<number | null>(null)
@@ -127,6 +119,10 @@ export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
     (typeof window !== 'undefined'
       ? `${window.location.origin}/ticket/${encodeURIComponent(ticket.kode_booking)}`
       : `/ticket/${encodeURIComponent(ticket.kode_booking)}`)
+  const queueNumber = ticket.estimasi_antrean_ke
+  const peopleAhead = queueNumber !== null ? Math.max(0, queueNumber - 1) : null
+  const estimatedWaitMinutes =
+    peopleAhead !== null ? peopleAhead * ticket.service.durasi_menit : null
 
   const markCopied = (target: 'code' | 'link', label: string) => {
     setCopiedTarget(target)
@@ -163,237 +159,201 @@ export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
     }
   }
 
+  const handleArrived = () => {
+    toast.info(`Tunjukkan kode ${displayCode} ke petugas saat tiba di lokasi.`)
+  }
+
   return (
-    <Card className="gap-0 overflow-hidden rounded-2xl py-0 shadow-sm">
-      {/* Header Tiket: Status, Kode Booking, Estimasi Antrean */}
-      <div className="bg-muted/30 space-y-4 px-5 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <StatusBadge status={ticket.status} className="px-2.5 py-1 text-xs" />
-          {isActive && ticket.estimasi_antrean_ke !== null ? (
-            <span
-              data-testid="queue-estimate"
-              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-            >
-              <UsersIcon className="size-3.5" aria-hidden="true" />
-              Antrean ke-{ticket.estimasi_antrean_ke}
-            </span>
-          ) : null}
-        </div>
+    <div className="space-y-3">
+      {photoUrl ? (
+        <img src={photoUrl} alt="" className="h-36 w-full rounded-[1.25rem] object-cover" />
+      ) : null}
 
-        <div className="space-y-1 text-center">
-          <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-            Kode Booking
-          </p>
-          <p
-            data-testid="ticket-code"
-            className="text-foreground font-mono text-3xl font-bold tracking-tight tabular-nums"
+      <div className="flex items-center justify-between gap-2">
+        <StatusBadge status={ticket.status} className="px-2.5 py-1 text-xs" />
+        {isActive && queueNumber !== null ? (
+          <span
+            data-testid="queue-estimate"
+            className="inline-flex items-center rounded-full bg-[#E7F3EB] px-3 py-1 text-xs font-semibold text-[#123524]"
           >
-            {displayCode}
-          </p>
-          <p className="text-foreground text-sm font-semibold">{ticket.business.nama_usaha}</p>
-        </div>
-
-        <p className="text-muted-foreground text-center text-xs leading-relaxed">
-          {getStatusHelperText(ticket)}
-        </p>
-
-        {remainingSeconds !== null ? (
-          <div
-            data-testid="ticket-expiry-countdown"
-            className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
-          >
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <TimerIcon className="size-4 shrink-0" aria-hidden="true" />
-              {remainingSeconds > 0 ? 'Batas konfirmasi / check-in' : 'Waktu check-in telah habis'}
-            </span>
-            <span className="font-mono text-sm font-bold tabular-nums">
-              {formatCountdownMMSS(remainingSeconds)}
-            </span>
-          </div>
-        ) : null}
-
-        {cancelReasonText ? (
-          <div
-            role="status"
-            data-testid="ticket-cancel-reason"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
-          >
-            <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{cancelReasonText}</span>
-          </div>
+            Antrean ke-{queueNumber}
+          </span>
         ) : null}
       </div>
 
-      {/* Garis pemisah putus-putus ala tiket digital */}
-      <div className="border-border relative border-t border-dashed" aria-hidden="true" />
+      {isActive && queueNumber !== null ? (
+        <div className="rounded-[1.25rem] bg-[#123524] px-4 py-3 text-white">
+          <p className="text-[10px] font-bold tracking-[0.14em] text-[#C5D9CC]">NOMOR ANDA</p>
+          <p className="mt-1 text-3xl font-extrabold tabular-nums">{queueNumber}</p>
+        </div>
+      ) : null}
 
-      {/* Detail Reservasi */}
-      <CardContent className="space-y-4 px-5 py-5">
-        <dl className="divide-border/70 divide-y text-sm">
-          <div className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
-            <dt className="text-muted-foreground flex items-center gap-2">
-              <LayoutGridIcon className="size-4 shrink-0" aria-hidden="true" />
-              <span>{isTableCapacity ? 'Meja / Area' : 'Layanan'}</span>
-            </dt>
-            <dd className="text-foreground text-right font-medium">
-              <div>{ticket.service.nama_layanan}</div>
-              {!isTableCapacity ? (
-                <div className="text-muted-foreground text-xs font-normal">
-                  {formatDurasi(ticket.service.durasi_menit)}
-                </div>
-              ) : null}
-            </dd>
-          </div>
-
-          {typeof ticket.jumlah_tamu === 'number' && ticket.jumlah_tamu > 0 ? (
-            <div className="flex items-start justify-between gap-3 py-2.5">
-              <dt className="text-muted-foreground flex items-center gap-2">
-                <UsersIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span>Jumlah Tamu</span>
-              </dt>
-              <dd className="text-foreground text-right font-medium">{ticket.jumlah_tamu} orang</dd>
-            </div>
-          ) : null}
-
-          <div className="flex items-start justify-between gap-3 py-2.5">
-            <dt className="text-muted-foreground flex items-center gap-2">
-              <CalendarIcon className="size-4 shrink-0" aria-hidden="true" />
-              <span>Tanggal</span>
-            </dt>
-            <dd className="text-foreground text-right font-medium">
-              {formatTanggal(ticket.tanggal)}
-            </dd>
-          </div>
-
-          <div className="flex items-start justify-between gap-3 py-2.5">
-            <dt className="text-muted-foreground flex items-center gap-2">
-              <ClockIcon className="size-4 shrink-0" aria-hidden="true" />
-              <span>{isTableCapacity ? 'Jam Kedatangan' : 'Jam'}</span>
-            </dt>
-            <dd className="text-foreground text-right font-mono font-semibold tabular-nums">
-              {isTableCapacity
-                ? `${ticket.jam_mulai} WIB`
-                : `${ticket.jam_mulai} – ${ticket.jam_selesai} WIB`}
-            </dd>
-          </div>
-
-          <div className="flex items-start justify-between gap-3 py-2.5">
-            <dt className="text-muted-foreground flex items-center gap-2">
-              <span>Estimasi Harga</span>
-            </dt>
-            <dd className="text-right">
-              <PriceTag amount={ticket.service.harga} />
-            </dd>
-          </div>
-
-          <div className="flex items-start justify-between gap-3 py-2.5">
-            <dt className="text-muted-foreground flex items-center gap-2">
-              <UserIcon className="size-4 shrink-0" aria-hidden="true" />
-              <span>Pelanggan</span>
-            </dt>
-            <dd className="text-foreground text-right font-medium">{ticket.nama_pelanggan}</dd>
-          </div>
-
-          {ticket.no_wa_masked ? (
-            <div className="flex items-start justify-between gap-3 py-2.5">
-              <dt className="text-muted-foreground flex items-center gap-2">
-                <PhoneIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span>WhatsApp</span>
-              </dt>
-              <dd
-                data-testid="ticket-masked-wa"
-                className="text-foreground text-right font-mono text-xs font-medium tabular-nums"
-              >
-                {ticket.no_wa_masked}
-              </dd>
-            </div>
-          ) : null}
-
-          {ticket.catatan ? (
-            <div className="flex items-start justify-between gap-3 py-2.5">
-              <dt className="text-muted-foreground flex shrink-0 items-center gap-2">
-                <StickyNoteIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span>Catatan</span>
-              </dt>
-              <dd className="text-foreground max-w-[65%] text-right break-words">
-                {ticket.catatan}
-              </dd>
-            </div>
-          ) : null}
-
-          <div className="flex items-start justify-between gap-3 py-2.5 last:pb-0">
-            <dt className="text-muted-foreground flex shrink-0 items-center gap-2">
-              <MapPinIcon className="size-4 shrink-0" aria-hidden="true" />
-              <span>Lokasi</span>
-            </dt>
-            <dd className="text-foreground max-w-[65%] space-y-1.5 text-right">
-              <p className="leading-snug">{ticket.business.alamat}</p>
-              {safeMapsUrl ? (
-                <a
-                  href={safeMapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
-                >
-                  Buka di Google Maps
-                  <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-                </a>
-              ) : null}
-            </dd>
-          </div>
-        </dl>
-
-        {/* Anjuran simpan / screenshot */}
-        <div className="bg-muted/50 border-border/80 flex items-start gap-2.5 rounded-xl border p-3 text-xs">
-          <CameraIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <p className="text-muted-foreground leading-relaxed">
-            Simpan atau <span className="text-foreground font-medium">screenshot</span> tiket ini
-            sebagai bukti reservasi dan tunjukkan kode{' '}
-            <span className="font-mono">{displayCode}</span> saat tiba di lokasi.
+      {ticket.status === 'menunggu' && peopleAhead !== null ? (
+        <div className="rounded-[1.25rem] bg-[#E7F3EB] px-4 py-3">
+          <p className="text-sm font-extrabold text-[#123524]">{peopleAhead} orang di depan Anda</p>
+          <p className="mt-1 text-xs text-[#0B7A3E]">
+            {estimatedWaitMinutes && estimatedWaitMinutes > 0
+              ? `Perkiraan tunggu ${estimatedWaitMinutes} menit · `
+              : 'Giliran Anda berikutnya · '}
+            {isTableCapacity
+              ? 'check-in maksimal 15 menit setelah jam datang'
+              : 'mohon hadir 5–10 menit sebelum jadwal'}
           </p>
         </div>
+      ) : null}
 
-        {/* Tombol Aksi */}
-        <div className="grid grid-cols-2 gap-2.5 pt-1 print:hidden">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleCopyCode}
-            className="min-h-11 gap-2"
-          >
-            {copiedTarget === 'code' ? (
-              <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
-            ) : (
-              <CopyIcon className="size-4" aria-hidden="true" />
-            )}
-            {copiedTarget === 'code' ? 'Kode Tersalin' : 'Salin Kode'}
-          </Button>
+      <p className="text-xs leading-relaxed text-[#6F675C]">{getStatusHelperText(ticket)}</p>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleCopyLink}
-            className="min-h-11 gap-2"
-          >
-            {copiedTarget === 'link' ? (
-              <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
-            ) : (
-              <LinkIcon className="size-4" aria-hidden="true" />
-            )}
-            {copiedTarget === 'link' ? 'Link Tersalin' : 'Salin Link'}
-          </Button>
-
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={handlePrint}
-            className="col-span-2 min-h-11 gap-2"
-          >
-            <PrinterIcon className="size-4" aria-hidden="true" />
-            Simpan / Cetak Tiket
-          </Button>
+      {remainingSeconds !== null ? (
+        <div
+          data-testid="ticket-expiry-countdown"
+          className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+        >
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <TimerIcon className="size-4 shrink-0" aria-hidden="true" />
+            {remainingSeconds > 0 ? 'Batas konfirmasi / check-in' : 'Waktu check-in telah habis'}
+          </span>
+          <span className="font-mono text-sm font-bold tabular-nums">
+            {formatCountdownMMSS(remainingSeconds)}
+          </span>
         </div>
-      </CardContent>
-    </Card>
+      ) : null}
+
+      {cancelReasonText ? (
+        <div
+          role="status"
+          data-testid="ticket-cancel-reason"
+          className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
+        >
+          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{cancelReasonText}</span>
+        </div>
+      ) : null}
+
+      <div className="v4-card flex items-center gap-3 p-3.5">
+        <V4CodeMark value={ticket.kode_booking} />
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold tracking-[0.14em] text-[#6F675C]">KODE BOOKING</p>
+          <p data-testid="ticket-code" className="font-mono text-xl font-extrabold tracking-tight">
+            {displayCode}
+          </p>
+          <p className="text-sm font-semibold">{ticket.business.nama_usaha}</p>
+          <p className="text-xs text-[#6F675C]">
+            {formatSafeTanggal(ticket.tanggal)} · {ticket.jam_mulai} WIB
+          </p>
+          <p className="text-xs text-[#6F675C]">{ticket.business.alamat}</p>
+        </div>
+      </div>
+
+      <dl className="v4-card divide-y divide-[#E4DCCF] px-4 text-sm">
+        <div className="flex items-start justify-between gap-3 py-2.5">
+          <dt className="text-[#6F675C]">{isTableCapacity ? 'Meja / Area' : 'Layanan'}</dt>
+          <dd className="text-right font-medium">
+            <div>{ticket.service.nama_layanan}</div>
+            {!isTableCapacity ? (
+              <div className="text-xs font-normal text-[#6F675C]">
+                {formatDurasi(ticket.service.durasi_menit)}
+              </div>
+            ) : null}
+          </dd>
+        </div>
+        {typeof ticket.jumlah_tamu === 'number' && ticket.jumlah_tamu > 0 ? (
+          <div className="flex items-start justify-between gap-3 py-2.5">
+            <dt className="text-[#6F675C]">Jumlah Tamu</dt>
+            <dd className="font-medium">{ticket.jumlah_tamu} orang</dd>
+          </div>
+        ) : null}
+        <div className="flex items-start justify-between gap-3 py-2.5">
+          <dt className="text-[#6F675C]">Tanggal</dt>
+          <dd className="font-medium">{formatSafeTanggal(ticket.tanggal)}</dd>
+        </div>
+        <div className="flex items-start justify-between gap-3 py-2.5">
+          <dt className="text-[#6F675C]">{isTableCapacity ? 'Jam Kedatangan' : 'Jam'}</dt>
+          <dd className="font-mono font-semibold tabular-nums">
+            {isTableCapacity
+              ? `${ticket.jam_mulai} WIB`
+              : `${ticket.jam_mulai} – ${ticket.jam_selesai} WIB`}
+          </dd>
+        </div>
+        <div className="flex items-start justify-between gap-3 py-2.5">
+          <dt className="text-[#6F675C]">Estimasi Harga</dt>
+          <dd>
+            <PriceTag amount={ticket.service.harga} />
+          </dd>
+        </div>
+        <div className="flex items-start justify-between gap-3 py-2.5">
+          <dt className="text-[#6F675C]">Pelanggan</dt>
+          <dd className="font-medium">{ticket.nama_pelanggan}</dd>
+        </div>
+        {ticket.no_wa_masked ? (
+          <div className="flex items-start justify-between gap-3 py-2.5">
+            <dt className="text-[#6F675C]">WhatsApp</dt>
+            <dd
+              data-testid="ticket-masked-wa"
+              className="font-mono text-xs font-medium tabular-nums"
+            >
+              {ticket.no_wa_masked}
+            </dd>
+          </div>
+        ) : null}
+        {ticket.catatan ? (
+          <div className="flex items-start justify-between gap-3 py-2.5">
+            <dt className="text-[#6F675C]">Catatan</dt>
+            <dd className="max-w-[65%] text-right break-words">{ticket.catatan}</dd>
+          </div>
+        ) : null}
+        <div className="flex items-start justify-between gap-3 py-2.5">
+          <dt className="text-[#6F675C]">Lokasi</dt>
+          <dd className="max-w-[65%] space-y-1.5 text-right">
+            <p className="leading-snug">{ticket.business.alamat}</p>
+            {safeMapsUrl ? (
+              <a
+                href={safeMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B7A3E] underline-offset-4 hover:underline"
+              >
+                Buka di Google Maps
+                <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+              </a>
+            ) : null}
+          </dd>
+        </div>
+      </dl>
+
+      {isActive ? (
+        <Button type="button" onClick={handleArrived} className="v4-primary print:hidden">
+          Saya sudah di lokasi
+        </Button>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-2.5 print:hidden">
+        <Button type="button" variant="outline" onClick={handleCopyCode} className="min-h-11 gap-2">
+          {copiedTarget === 'code' ? (
+            <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
+          ) : (
+            <CopyIcon className="size-4" aria-hidden="true" />
+          )}
+          {copiedTarget === 'code' ? 'Kode Tersalin' : 'Salin Kode'}
+        </Button>
+        <Button type="button" variant="outline" onClick={handleCopyLink} className="min-h-11 gap-2">
+          {copiedTarget === 'link' ? (
+            <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
+          ) : (
+            <LinkIcon className="size-4" aria-hidden="true" />
+          )}
+          {copiedTarget === 'link' ? 'Link Tersalin' : 'Salin Link'}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={handlePrint}
+          className="col-span-2 min-h-11 gap-2"
+        >
+          <PrinterIcon className="size-4" aria-hidden="true" />
+          Simpan / Cetak Tiket
+        </Button>
+      </div>
+    </div>
   )
 }

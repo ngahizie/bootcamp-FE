@@ -38,6 +38,7 @@ export interface WalkInSheetProps {
   onOpenChange: (open: boolean) => void
   businessSlug: string
   defaultDate?: string
+  isTableCapacity?: boolean
   onCreated?: (booking: AdminBooking) => void
 }
 
@@ -48,16 +49,24 @@ const WALK_IN_FIELDS = new Set<keyof WalkInFormValues>([
   'nama_pelanggan',
   'no_wa',
   'catatan',
+  'jumlah_tamu',
 ])
 
 interface WalkInSheetBodyProps {
   businessSlug: string
   initialDate: string
+  isTableCapacity: boolean
   onClose: () => void
   onCreated?: (booking: AdminBooking) => void
 }
 
-function WalkInSheetBody({ businessSlug, initialDate, onClose, onCreated }: WalkInSheetBodyProps) {
+function WalkInSheetBody({
+  businessSlug,
+  initialDate,
+  isTableCapacity,
+  onClose,
+  onCreated,
+}: WalkInSheetBodyProps) {
   const [submitAlert, setSubmitAlert] = useState<string | null>(null)
 
   const servicesQuery = useQuery<AdminService[]>({
@@ -83,6 +92,7 @@ function WalkInSheetBody({ businessSlug, initialDate, onClose, onCreated }: Walk
       nama_pelanggan: '',
       no_wa: '',
       catatan: '',
+      jumlah_tamu: isTableCapacity ? '2' : '',
     },
   })
 
@@ -348,6 +358,25 @@ function WalkInSheetBody({ businessSlug, initialDate, onClose, onCreated }: Walk
           ) : null}
         </div>
 
+        {isTableCapacity ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="walkin-guests">Jumlah Tamu</Label>
+            <Input
+              id="walkin-guests"
+              type="number"
+              min={1}
+              max={50}
+              inputMode="numeric"
+              aria-invalid={Boolean(errors.jumlah_tamu)}
+              className="min-h-11"
+              {...register('jumlah_tamu')}
+            />
+            {errors.jumlah_tamu ? (
+              <p className="text-destructive text-xs">{errors.jumlah_tamu.message}</p>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* 5. No. WA (Opsional) */}
         <div className="space-y-1.5">
           <Label htmlFor="walkin-wa">
@@ -423,6 +452,7 @@ export function WalkInSheet({
   onOpenChange,
   businessSlug,
   defaultDate,
+  isTableCapacity = false,
   onCreated,
 }: WalkInSheetProps) {
   const initialDate = defaultDate && isValidDateString(defaultDate) ? defaultDate : getTodayWIB()
@@ -448,6 +478,7 @@ export function WalkInSheet({
           <WalkInSheetBody
             businessSlug={businessSlug}
             initialDate={initialDate}
+            isTableCapacity={isTableCapacity}
             onClose={() => onOpenChange(false)}
             onCreated={onCreated}
           />

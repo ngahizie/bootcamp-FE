@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils'
 import {
   WEEKDAY_OPTIONS,
   businessSettingsSchema,
+  isSafeImageUrl,
   toBusinessFormValues,
   toUpdateBusinessPayload,
   type BusinessSettingsFormValues,
@@ -146,6 +147,10 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
   const handleAddGalleryUrl = () => {
     const trimmed = galleryUrlInput.trim()
     if (!trimmed) return
+    if (!isSafeImageUrl(trimmed)) {
+      toast.error('URL foto galeri tidak valid. Gunakan tautan http(s) atau gambar base64.')
+      return
+    }
     if (galeriFoto.length >= 6) {
       toast.error('Maksimal 6 foto galeri.')
       return
@@ -363,6 +368,9 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                       className="min-h-11 flex-1"
                       {...register('foto_utama')}
                     />
+                    {errors.foto_utama ? (
+                      <p className="text-destructive text-xs">{errors.foto_utama.message}</p>
+                    ) : null}
                     <label className="border-input bg-background hover:bg-muted inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-4 text-sm font-medium transition-colors">
                       <UploadIcon className="size-4" aria-hidden="true" />
                       <span>Upload Foto</span>
@@ -413,6 +421,11 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                       Tambah Foto
                     </Button>
                   </div>
+                  {errors.galeri_foto ? (
+                    <p className="text-destructive text-xs">
+                      {errors.galeri_foto.message ?? 'URL galeri foto tidak valid'}
+                    </p>
+                  ) : null}
 
                   {galeriFoto.length > 0 ? (
                     <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">

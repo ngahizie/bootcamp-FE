@@ -9,6 +9,7 @@ import {
   CustomerLoginPage,
   CustomerRegisterPage,
   GoogleCallbackPage,
+  readCustomerSession,
 } from './index'
 
 function LocationSpy() {
@@ -99,7 +100,7 @@ describe('CustomerAuth', () => {
 
     renderCustomerAuthRoute('/login')
 
-    await user.click(screen.getByRole('button', { name: /masuk dengan google/i }))
+    await user.click(screen.getByRole('button', { name: /lanjut dengan google/i }))
 
     await waitFor(() => {
       expect(screen.getByTestId('location-display')).toHaveTextContent('/')
@@ -164,13 +165,13 @@ describe('CustomerAuth', () => {
     await user.type(screen.getByLabelText(/^email$/i), 'siti@example.com')
     await user.type(screen.getByLabelText(/nomor telepon/i), '081222333444')
     await user.type(screen.getByLabelText(/^password$/i), 'rahasia123')
-    await user.type(screen.getByLabelText(/konfirmasi password/i), 'berbeda123')
+    await user.type(screen.getByLabelText(/ulangi password/i), 'berbeda123')
     await user.click(screen.getByRole('button', { name: /^daftar$/i }))
 
     expect(screen.getByRole('alert')).toHaveTextContent(/konfirmasi password tidak cocok/i)
 
-    await user.clear(screen.getByLabelText(/konfirmasi password/i))
-    await user.type(screen.getByLabelText(/konfirmasi password/i), 'rahasia123')
+    await user.clear(screen.getByLabelText(/ulangi password/i))
+    await user.type(screen.getByLabelText(/ulangi password/i), 'rahasia123')
     await user.click(screen.getByRole('button', { name: /^daftar$/i }))
 
     await waitFor(() => {
@@ -271,5 +272,25 @@ describe('CustomerAuth', () => {
 
     expect(await screen.findByText(/terlalu banyak percobaan login/i)).toBeInTheDocument()
     expect(window.localStorage.getItem('siram_customer_session_v1')).not.toBeNull()
+  })
+
+  it('menyimpan sesi Google meski telepon bernilai null', () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-google-null',
+        nama: 'Sari Google',
+        email: 'sari.google@example.com',
+        telepon: null,
+        provider: 'google',
+        needs_profile_completion: true,
+      }),
+    )
+
+    expect(readCustomerSession()).toMatchObject({
+      id: 'cust-google-null',
+      nama: 'Sari Google',
+      telepon: '',
+    })
   })
 })

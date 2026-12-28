@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { getFriendlyErrorMessage, isApiError } from '@/api'
+import { getFriendlyErrorMessage, isApiError, isPartnerRegisterEnabled } from '@/api'
 import { BrandLogo, SessionSwitchDialog } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { useOptionalCustomerAuth } from '@/features/customerAuth'
@@ -144,15 +144,17 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <p className="text-muted-foreground mt-6 text-center text-sm">
-          Belum terdaftar sebagai mitra?{' '}
-          <Link
-            to="/mitra/daftar"
-            className="text-brand-accent font-semibold underline-offset-4 hover:underline"
-          >
-            Daftar usaha sekarang
-          </Link>
-        </p>
+        {isPartnerRegisterEnabled() ? (
+          <p className="text-muted-foreground mt-6 text-center text-sm">
+            Belum terdaftar sebagai mitra?{' '}
+            <Link
+              to="/mitra/daftar"
+              className="text-brand-accent font-semibold underline-offset-4 hover:underline"
+            >
+              Daftar usaha sekarang
+            </Link>
+          </p>
+        ) : null}
       </div>
 
       <SessionSwitchDialog
