@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiRequest } from './client'
+import { apiRequest, setCustomerUnauthorizedHandler } from './client'
 import { ApiError, ERROR_MESSAGES, getFriendlyErrorMessage } from './errors'
 import { shouldRetryQuery } from './queryClient'
 
@@ -132,6 +132,30 @@ describe('apiRequest', () => {
       code: 'NETWORK_ERROR',
       message: ERROR_MESSAGES.NETWORK_ERROR,
     })
+  })
+
+  it('memanggil customerUnauthorizedHandler saat /public/customers/* mengembalikan 401', async () => {
+    const handler = vi.fn()
+    setCustomerUnauthorizedHandler(handler)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        mockJsonResponse(
+          {
+            success: false,
+            error: { code: 'UNAUTHORIZED', message: 'Sesi pelanggan berakhir' },
+          },
+          { status: 401 },
+        ),
+      ),
+    )
+
+    await expect(apiRequest('/public/customers/bookings')).rejects.toMatchObject({
+      status: 401,
+      code: 'UNAUTHORIZED',
+    })
+    expect(handler).toHaveBeenCalledTimes(1)
+    setCustomerUnauthorizedHandler(null)
   })
 })
 

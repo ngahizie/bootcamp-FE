@@ -25,6 +25,10 @@ export function logoutAdmin(): Promise<LogoutResponse> {
   })
 }
 
+export function isPartnerRegisterEnabled(): boolean {
+  return import.meta.env.MODE === 'test' || import.meta.env.VITE_USE_MOCK === 'true'
+}
+
 export function registerPartner(payload: PartnerRegisterRequest): Promise<PartnerRegisterResponse> {
   return apiRequest<PartnerRegisterResponse>('/auth/register', {
     method: 'POST',

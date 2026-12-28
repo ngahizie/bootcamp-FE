@@ -41,7 +41,11 @@ export function GoogleCallbackPage() {
         await adminAuth.logout()
       }
       const customer = await loginWithGoogle(code)
-      if (customer.needs_profile_completion || customer.is_new_user || !customer.telepon.trim()) {
+      if (
+        customer.needs_profile_completion ||
+        customer.is_new_user ||
+        !(customer.telepon ?? '').trim()
+      ) {
         toast.success('Akun Google terhubung! Lengkapi data diri Anda terlebih dahulu.')
       } else {
         toast.success(`Masuk dengan Google berhasil. Halo, ${customer.nama}!`)

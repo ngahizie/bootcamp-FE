@@ -42,13 +42,6 @@ export const BOOKING_STATUS_META: Readonly<Record<BookingStatus, BookingStatusMe
 }
 
 /**
- * Mengembalikan daftar status tujuan yang diizinkan dari status saat ini.
- */
-export function getAllowedTransitions(from: BookingStatus): readonly BookingStatus[] {
-  return BOOKING_STATUS_TRANSITIONS[from]
-}
-
-/**
  * Memeriksa apakah transisi status `from -> to` valid menurut state machine domain.
  */
 export function canTransition(from: BookingStatus, to: BookingStatus): boolean {
@@ -67,18 +60,4 @@ export function isActiveStatus(status: BookingStatus): boolean {
  */
 export function isTerminalStatus(status: BookingStatus): boolean {
   return status === 'selesai' || status === 'batal'
-}
-
-/**
- * Mengembalikan label Bahasa Indonesia untuk suatu status booking.
- */
-export function getStatusLabel(status: BookingStatus): string {
-  return BOOKING_STATUS_META[status].label
-}
-
-/**
- * Mengembalikan class Tailwind badge untuk suatu status booking.
- */
-export function getStatusBadgeClass(status: BookingStatus): string {
-  return BOOKING_STATUS_META[status].badgeClass
 }

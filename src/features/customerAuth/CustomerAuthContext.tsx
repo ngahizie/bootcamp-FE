@@ -37,13 +37,15 @@ export function readCustomerSession(): CustomerProfile | null {
       parsed.nama.trim() &&
       typeof parsed.email === 'string' &&
       parsed.email.trim() &&
-      typeof parsed.telepon === 'string'
+      (typeof parsed.telepon === 'string' ||
+        parsed.telepon === null ||
+        parsed.telepon === undefined)
     ) {
       return {
         id: typeof parsed.id === 'string' && parsed.id ? parsed.id : 'cust-local',
         nama: parsed.nama.trim(),
         email: parsed.email.trim(),
-        telepon: parsed.telepon.trim(),
+        telepon: typeof parsed.telepon === 'string' ? parsed.telepon.trim() : '',
         kota: typeof parsed.kota === 'string' ? parsed.kota.trim() : undefined,
         provider: parsed.provider === 'google' ? 'google' : 'local',
         is_new_user: Boolean(parsed.is_new_user),

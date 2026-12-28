@@ -9,6 +9,7 @@ import {
   CustomerLoginPage,
   CustomerRegisterPage,
   GoogleCallbackPage,
+  readCustomerSession,
 } from './index'
 
 function LocationSpy() {
@@ -271,5 +272,25 @@ describe('CustomerAuth', () => {
 
     expect(await screen.findByText(/terlalu banyak percobaan login/i)).toBeInTheDocument()
     expect(window.localStorage.getItem('siram_customer_session_v1')).not.toBeNull()
+  })
+
+  it('menyimpan sesi Google meski telepon bernilai null', () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-google-null',
+        nama: 'Sari Google',
+        email: 'sari.google@example.com',
+        telepon: null,
+        provider: 'google',
+        needs_profile_completion: true,
+      }),
+    )
+
+    expect(readCustomerSession()).toMatchObject({
+      id: 'cust-google-null',
+      nama: 'Sari Google',
+      telepon: '',
+    })
   })
 })

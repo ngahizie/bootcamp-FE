@@ -1,12 +1,17 @@
 import type { Business, StoreOperationalStatus } from '@/api/types'
-import { addDaysToYmd, getTodayWIB, isValidTimeString, timeToMinutes } from '@/lib/time'
+import {
+  addDaysToYmd,
+  getTodayWIB,
+  getWeekdayFromDateString,
+  isValidTimeString,
+  timeToMinutes,
+} from '@/lib/time'
 
 export const MOCK_DB_KEY = 'bootcamp_mock_db_v2'
 export { addDaysToYmd }
 
 export function getWeekdayFromYmd(ymd: string): number {
-  const [year, month, day] = ymd.split('-').map(Number)
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+  return getWeekdayFromDateString(ymd)
 }
 
 export interface StoreAvailabilitySummary {

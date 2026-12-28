@@ -538,7 +538,7 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     const user = userEvent.setup()
     renderHomeWithAuth()
 
-    await user.type(screen.getByLabelText(/nomor telepon \/ whatsapp/i), '07123456789')
+    await user.type(screen.getByLabelText(/nomor telepon \/ whatsapp/i), '081234567890')
     await user.type(screen.getByLabelText(/kota \/ area domisili/i), 'Surabaya')
     await user.click(screen.getByRole('button', { name: /simpan & lanjutkan/i }))
 

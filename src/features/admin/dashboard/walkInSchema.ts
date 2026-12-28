@@ -29,6 +29,13 @@ export const walkInSchema = z.object({
       message: 'Nomor WhatsApp tidak valid (gunakan 08xx atau 628xx)',
     }),
   catatan: z.string().trim().max(250, 'Catatan maksimal 250 karakter'),
+  jumlah_tamu: z
+    .string()
+    .trim()
+    .refine((val) => val === '' || (/^\d+$/.test(val) && Number(val) >= 1 && Number(val) <= 50), {
+      message: 'Jumlah tamu harus antara 1–50 orang',
+    })
+    .optional(),
 })
 
 export type WalkInFormValues = z.infer<typeof walkInSchema>
@@ -45,5 +52,8 @@ export function toCreateWalkInPayload(values: WalkInFormValues): CreateWalkInReq
     nama_pelanggan: values.nama_pelanggan.trim(),
     ...(normalizedWa ? { no_wa: normalizedWa } : { no_wa: '' }),
     catatan: trimmedNote.length > 0 ? trimmedNote : null,
+    ...(values.jumlah_tamu && values.jumlah_tamu.trim() !== ''
+      ? { jumlah_tamu: Number(values.jumlah_tamu) }
+      : {}),
   }
 }
