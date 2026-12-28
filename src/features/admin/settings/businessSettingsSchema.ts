@@ -23,6 +23,20 @@ export function isValidGmapsUrl(raw: string): boolean {
   }
 }
 
+const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i
+
+export function isSafeImageUrl(raw: string): boolean {
+  if (SAFE_DATA_IMAGE_RE.test(raw)) {
+    return true
+  }
+  try {
+    const parsed = new URL(raw)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 export const WEEKDAY_OPTIONS: ReadonlyArray<{ value: number; shortLabel: string; label: string }> =
   [
     { value: 0, shortLabel: 'Min', label: 'Minggu' },
@@ -87,8 +101,20 @@ export const businessSettingsSchema = z
       }),
     ),
     enable_staff_selection: z.boolean(),
-    foto_utama: z.string().trim().optional(),
-    galeri_foto: z.array(z.string()).optional(),
+    foto_utama: z
+      .string()
+      .trim()
+      .refine((val) => val === '' || isSafeImageUrl(val), {
+        message: 'URL foto utama harus berupa tautan http(s) atau gambar base64 yang valid',
+      })
+      .optional(),
+    galeri_foto: z
+      .array(
+        z.string().refine((val) => isSafeImageUrl(val), {
+          message: 'URL galeri foto tidak valid',
+        }),
+      )
+      .optional(),
     jam_slot_terblokir: z.array(z.string()).optional(),
   })
   .superRefine((data, ctx) => {

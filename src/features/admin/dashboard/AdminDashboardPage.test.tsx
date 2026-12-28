@@ -5,7 +5,7 @@ import { HttpResponse, http } from 'msw'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { loginAdmin } from '@/api'
 import { Toaster } from '@/components/ui/sonner'
-import { DEMO_ACCOUNTS, resetDb } from '@/mocks/db'
+import { DEMO_ACCOUNTS, getDb, resetDb, saveDb } from '@/mocks/db'
 import { setMockDelayEnabled } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { AdminDashboardPage } from './AdminDashboardPage'
@@ -201,6 +201,13 @@ describe('AdminDashboardPage (/admin)', () => {
   })
 
   it('menampilkan peringatan saat tutup toko dengan antrean aktif, serta opsi buka sekarang/besok/lusa', async () => {
+    const db = getDb()
+    const barber = db.businesses.find((b) => b.slug === 'pangkas-rapi-studio')
+    if (barber) {
+      barber.hari_libur_rutin = []
+      saveDb(db)
+    }
+
     const user = userEvent.setup()
     renderDashboard()
 

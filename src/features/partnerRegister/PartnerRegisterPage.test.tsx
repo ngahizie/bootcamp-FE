@@ -160,4 +160,35 @@ describe('PartnerRegisterPage', () => {
     })
     expect(screen.getByText('Langkah 6 dari 6')).toBeInTheDocument()
   })
+
+  it('shows session switch dialog when customer is already logged in on /mitra/daftar', async () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        id: 'cust-1',
+        nama: 'Budi Pelanggan',
+        email: 'budi@example.com',
+        telepon: '6281234567890',
+        provider: 'local',
+      }),
+    )
+
+    const { CustomerAuthProvider } = await import('@/features/customerAuth')
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/mitra/daftar']}>
+          <CustomerAuthProvider>
+            <PartnerRegisterPage />
+          </CustomerAuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Akun Pelanggan Masih Aktif')).toBeInTheDocument()
+    expect(screen.getByText('Budi Pelanggan')).toBeInTheDocument()
+  })
 })

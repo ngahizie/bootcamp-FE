@@ -68,17 +68,20 @@ export function CustomerLoginPage() {
       if (canTryOwnerLogin) {
         setIsOwnerSubmitting(true)
         try {
-          if (customer) {
-            await logoutCustomerSession()
-          }
           const ownerRes = adminAuth
             ? await adminAuth.login({ email: trimmedIdentifier, password })
             : await loginAdmin({ email: trimmedIdentifier, password })
+          if (customer) {
+            await logoutCustomerSession()
+          }
           toast.success(`Selamat datang, ${ownerRes.user.nama_usaha}!`)
           void navigate('/admin', { replace: true })
           return
-        } catch {
-          // Lanjutkan tampilkan pesan error login
+        } catch (adminError) {
+          if (!isApiError(adminError) || (adminError.status !== 401 && adminError.status !== 404)) {
+            setErrorMsg(getFriendlyErrorMessage(adminError))
+            return
+          }
         } finally {
           setIsOwnerSubmitting(false)
         }

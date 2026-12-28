@@ -10,6 +10,7 @@ import type { CreateServiceRequest, UpdateServiceRequest } from '@/api/types'
 
 function invalidateServiceRelatedQueries(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.adminServices })
+  void queryClient.invalidateQueries({ queryKey: ['public', 'businesses'] })
   void queryClient.invalidateQueries({ queryKey: ['business'] })
   void queryClient.invalidateQueries({ queryKey: ['slots'] })
 }

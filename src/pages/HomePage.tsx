@@ -218,7 +218,7 @@ export function HomePage() {
   const customerBookingsQuery = useQuery({
     queryKey: queryKeys.customerBookings,
     queryFn: getCustomerBookings,
-    enabled: Boolean(customerUser),
+    enabled: Boolean(customerUser) && (activeTab === 'tiket' || activeTab === 'aktivitas'),
   })
   const localBookings = useMemo(
     () =>
@@ -252,7 +252,13 @@ export function HomePage() {
     }
     return merged
   }, [customerBookingsQuery.data, localBookings])
-  const storedBusinesses = useMemo(() => readStoredBusinessesMap(), [])
+  const storedBusinesses = useMemo(
+    () =>
+      import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.MODE === 'test'
+        ? readStoredBusinessesMap()
+        : {},
+    [],
+  )
   const isProfileDialogOpen = loginModalOpen || (needsOnboarding && !dismissedOnboarding)
   const effectiveNama = profileEdited ? loginNama : (customerUser?.nama ?? '')
   const effectiveEmail = profileEdited ? loginEmail : (customerUser?.email ?? '')
@@ -356,13 +362,14 @@ export function HomePage() {
     [searchQuery, selectedCategory, sortBy, effectiveCoords.lat, effectiveCoords.lng],
   )
 
+  const hasActiveFilters = searchQuery.trim().length > 0 || selectedCategory !== 'all'
   const directoryQuery = usePublicBusinessesQuery(directoryParams)
-  const summaryQuery = usePublicBusinessesQuery({ sort: 'rating' })
+  const summaryQuery = usePublicBusinessesQuery({ sort: 'rating' }, { enabled: hasActiveFilters })
 
   const businesses = useMemo(() => directoryQuery.data?.businesses ?? [], [directoryQuery.data])
 
   const categoryCounts = useMemo(() => {
-    const source = summaryQuery.data?.businesses ?? businesses
+    const source = hasActiveFilters ? (summaryQuery.data?.businesses ?? businesses) : businesses
     const counts: Record<UmkmCategoryFilter, number> = {
       all: source.length,
       'fashion-style': 0,
@@ -379,9 +386,7 @@ export function HomePage() {
       }
     }
     return counts
-  }, [summaryQuery.data, businesses])
-
-  const hasActiveFilters = searchQuery.trim().length > 0 || selectedCategory !== 'all'
+  }, [hasActiveFilters, summaryQuery.data, businesses])
 
   const handleUseMyLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {

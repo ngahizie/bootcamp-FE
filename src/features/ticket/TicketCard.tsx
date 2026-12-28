@@ -96,8 +96,16 @@ export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
     if (ticket.status !== 'menunggu' || !ticket.expires_at) {
       return
     }
+    const expiresMs = Date.parse(ticket.expires_at)
+    if (!Number.isFinite(expiresMs) || Date.now() >= expiresMs) {
+      return
+    }
     const interval = window.setInterval(() => {
-      setNowMs(Date.now())
+      const currentMs = Date.now()
+      setNowMs(currentMs)
+      if (currentMs >= expiresMs) {
+        window.clearInterval(interval)
+      }
     }, 1_000)
     return () => {
       window.clearInterval(interval)

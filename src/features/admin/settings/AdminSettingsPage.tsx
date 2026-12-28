@@ -358,7 +358,7 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
                       id="foto_utama"
-                      type="url"
+                      type="text"
                       placeholder="URL foto utama"
                       className="min-h-11 flex-1"
                       {...register('foto_utama')}

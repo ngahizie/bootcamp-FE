@@ -1,16 +1,8 @@
 import type { Business, StoreOperationalStatus } from '@/api/types'
-import { getTodayWIB, isValidTimeString, timeToMinutes } from '@/lib/time'
+import { addDaysToYmd, getTodayWIB, isValidTimeString, timeToMinutes } from '@/lib/time'
 
 export const MOCK_DB_KEY = 'bootcamp_mock_db_v2'
-
-export function addDaysToYmd(baseYmd: string, offsetDays: number): string {
-  const [year, month, day] = baseYmd.split('-').map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day + offsetDays))
-  const y = String(date.getUTCFullYear()).padStart(4, '0')
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0')
-  const d = String(date.getUTCDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
+export { addDaysToYmd }
 
 export function getWeekdayFromYmd(ymd: string): number {
   const [year, month, day] = ymd.split('-').map(Number)

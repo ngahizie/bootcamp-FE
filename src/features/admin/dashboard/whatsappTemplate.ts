@@ -11,6 +11,8 @@ export interface WhatsAppConfirmationParams {
     | 'tanggal'
     | 'jam_mulai'
     | 'jam_selesai'
+    | 'booking_mode'
+    | 'jumlah_tamu'
     | 'service'
   >
   businessName: string
@@ -38,15 +40,27 @@ export function buildWhatsAppConfirmationMessage({
 }: WhatsAppConfirmationParams): string {
   const resolvedTicketUrl = ticketUrl ?? buildTicketShareUrl(booking.kode_booking)
   const formattedDate = formatTanggal(booking.tanggal)
+  const isTableCapacity = booking.booking_mode === 'table_capacity'
+  const scheduleLine = isTableCapacity
+    ? `Jadwal Kedatangan: ${formattedDate}, pukul ${booking.jam_mulai} WIB`
+    : `Jadwal: ${formattedDate}, pukul ${booking.jam_mulai} – ${booking.jam_selesai} WIB`
+  const guestLine =
+    isTableCapacity && typeof booking.jumlah_tamu === 'number' && booking.jumlah_tamu > 0
+      ? `Jumlah Tamu: ${booking.jumlah_tamu} orang`
+      : null
+  const reminderLine = isTableCapacity
+    ? 'Mohon check-in sebelum batas waktu 15 menit agar reservasi meja tidak dibatalkan otomatis. Terima kasih!'
+    : 'Mohon hadir 5–10 menit sebelum jadwal ya. Terima kasih!'
 
   return [
     `Halo ${booking.nama_pelanggan}, reservasi Anda di ${businessName} sudah kami terima.`,
     `Kode Booking: #${booking.kode_booking}`,
-    `Layanan: ${booking.service.nama_layanan}`,
-    `Jadwal: ${formattedDate}, pukul ${booking.jam_mulai} – ${booking.jam_selesai} WIB`,
+    `${isTableCapacity ? 'Meja / Area' : 'Layanan'}: ${booking.service.nama_layanan}`,
+    ...(guestLine ? [guestLine] : []),
+    scheduleLine,
     `Link Tiket: ${resolvedTicketUrl}`,
     '',
-    'Mohon hadir 5–10 menit sebelum jadwal ya. Terima kasih!',
+    reminderLine,
   ].join('\n')
 }
 
