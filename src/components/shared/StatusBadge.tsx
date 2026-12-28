@@ -9,7 +9,11 @@ export interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
-  const meta = BOOKING_STATUS_META[status]
+  const meta = BOOKING_STATUS_META[status] ?? {
+    label: typeof status === 'string' && status.trim() ? status : 'Tidak diketahui',
+    badgeClass: 'bg-muted text-muted-foreground border-border',
+    dotClass: 'bg-muted-foreground',
+  }
 
   return (
     <Badge

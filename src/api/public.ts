@@ -57,11 +57,13 @@ export async function getCustomerBookings(): Promise<CustomerBookingItem[]> {
     CustomerBookingItem[] | { bookings?: CustomerBookingItem[] | null }
   >('/public/customers/bookings')
 
-  if (Array.isArray(payload)) {
-    return payload
-  }
-  if (payload && Array.isArray(payload.bookings)) {
-    return payload.bookings
-  }
-  return []
+  const rawList = Array.isArray(payload)
+    ? payload
+    : payload && Array.isArray(payload.bookings)
+      ? payload.bookings
+      : []
+
+  return rawList.filter((item): item is CustomerBookingItem =>
+    Boolean(item && typeof item === 'object'),
+  )
 }
