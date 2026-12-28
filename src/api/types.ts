@@ -116,6 +116,10 @@ export interface PublicDirectoryBusiness {
   lat: number | null
   lng: number | null
   distance_km: number | null
+  status_toko?: StoreOperationalStatus
+  tutup_sampai_tanggal?: string | null
+  hari_libur_rutin?: number[]
+  tanggal_libur_khusus?: string[]
 }
 
 export interface PublicDirectoryParams {

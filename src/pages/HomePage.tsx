@@ -57,7 +57,7 @@ import {
 } from '@/features/customerAuth'
 import { usePublicBusinessesQuery } from '@/features/public'
 import { CustomerActivitySection } from '@/features/public/CustomerActivitySection'
-import { formatDurasi, formatRupiah, formatTanggal } from '@/lib/format'
+import { formatDurasi, formatRupiah, formatSafeTanggal } from '@/lib/format'
 import { isValidWa, normalizeWa } from '@/lib/phone'
 import { evaluateStoreAvailability, readStoredBusinessesMap } from '@/lib/storeOperational'
 import { cn } from '@/lib/utils'
@@ -139,14 +139,6 @@ const CATEGORY_LABEL_MAP: Record<string, string> = {
   'fashion-style': 'Fashion / Style',
   health: 'Health',
   'restaurant-cafe': 'Restaurant / Cafe',
-}
-
-function formatSafeTanggal(date: string): string {
-  try {
-    return formatTanggal(date)
-  } catch {
-    return date
-  }
 }
 
 const DIRECTORY_META_BY_SLUG = new Map(UMKM_DIRECTORY.map((item) => [item.slug, item]))
@@ -707,9 +699,20 @@ export function HomePage() {
                   {businesses.map((umkm) => {
                     const meta = DIRECTORY_META_BY_SLUG.get(umkm.slug)
                     const liveBusiness = storedBusinesses[umkm.slug]
-                    const availability = liveBusiness
-                      ? evaluateStoreAvailability(liveBusiness)
-                      : null
+                    const statusSource = liveBusiness ?? {
+                      status_toko: umkm.status_toko,
+                      tutup_sampai_tanggal: umkm.tutup_sampai_tanggal,
+                      hari_libur_rutin: umkm.hari_libur_rutin ?? [],
+                      tanggal_libur_khusus: umkm.tanggal_libur_khusus ?? [],
+                    }
+                    const availability =
+                      liveBusiness ||
+                      umkm.status_toko !== undefined ||
+                      umkm.tutup_sampai_tanggal !== undefined ||
+                      (umkm.hari_libur_rutin?.length ?? 0) > 0 ||
+                      (umkm.tanggal_libur_khusus?.length ?? 0) > 0
+                        ? evaluateStoreAvailability(statusSource)
+                        : null
                     const isClosed = Boolean(availability?.isClosedToday)
                     const displayName = liveBusiness?.nama_usaha || umkm.nama_usaha
                     const imageUrl =
