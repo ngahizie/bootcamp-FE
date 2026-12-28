@@ -50,6 +50,16 @@ describe('TicketPage (/ticket/:kode)', () => {
     server.close()
   })
 
+  it('membuka tiket contoh resmi INV-DEM237 dari seed demo', async () => {
+    renderTicketPage('INV-DEM237')
+
+    expect(await screen.findByTestId('ticket-code')).toHaveTextContent('#INV-DEM237')
+    expect(screen.getAllByText('Kopi Teduh Roastery & Kitchen').length).toBeGreaterThan(0)
+    expect(screen.getByText('Menunggu')).toBeInTheDocument()
+    expect(screen.getByText('Pelanggan Demo')).toBeInTheDocument()
+    expect(screen.getByText('Reservasi Meja 2 Orang')).toBeInTheDocument()
+  })
+
   it('menampilkan detail tiket status aktif, estimasi antrean, dan hanya nomor WA tersamar', async () => {
     // Seed: INV-P6Q7R8 (Deni Kurniawan, no_wa: 6285711223344, status: menunggu)
     renderTicketPage('INV-P6Q7R8')

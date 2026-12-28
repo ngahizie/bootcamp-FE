@@ -51,6 +51,7 @@ import {
 } from '@/features/customerAuth'
 import { usePublicBusinessesQuery } from '@/features/public'
 import { CustomerActivitySection } from '@/features/public/CustomerActivitySection'
+import { DEMO_SAMPLE_TICKETS } from '@/lib/demoTickets'
 import { formatDurasi, formatRupiah, formatTanggal } from '@/lib/format'
 import { normalizeWa } from '@/lib/phone'
 import { evaluateStoreAvailability, readStoredBusinessesMap } from '@/lib/storeOperational'
@@ -896,7 +897,7 @@ export function HomePage() {
                 <Input
                   type="text"
                   aria-label="Kode booking tiket"
-                  placeholder="Masukkan kode booking"
+                  placeholder="Contoh: INV-DEM237"
                   value={ticketCodeInput}
                   onChange={(event) => setTicketCodeInput(event.target.value)}
                   className="min-h-11 flex-1 rounded-full font-mono uppercase"
@@ -909,6 +910,23 @@ export function HomePage() {
                   Cek Tiket
                 </Button>
               </form>
+
+              <div className="border-border border-t pt-4">
+                <p className="text-muted-foreground mb-2 text-xs font-medium">
+                  Contoh tiket (klik untuk lihat):
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {DEMO_SAMPLE_TICKETS.map((sample) => (
+                    <Link
+                      key={sample.kode}
+                      to={`/ticket/${sample.kode}`}
+                      className="border-border bg-muted/40 text-foreground hover:border-brand-accent/60 inline-flex min-h-11 items-center rounded-full border px-3 font-mono text-xs font-semibold"
+                    >
+                      #{sample.kode}
+                    </Link>
+                  ))}
+                </div>
+              </div>
             </div>
 
             {customerUser ? (

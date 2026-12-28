@@ -272,16 +272,31 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
       within(screen.getByRole('main')).getByRole('button', { name: /^masuk$/i }),
     ).toBeInTheDocument()
 
-    // Pindah ke tab Tiket (belum login -> tanpa akses cepat contoh, lalu submit kode booking)
+    // Pindah ke tab Tiket: contoh resmi memakai kode seed BE, lalu submit kode booking
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
     expect(screen.getByRole('heading', { name: /cek status tiket/i })).toBeInTheDocument()
-    expect(screen.queryByText(/akses cepat/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/contoh tiket \(klik untuk lihat\)/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '#INV-DEM237' })).toHaveAttribute(
+      'href',
+      '/ticket/INV-DEM237',
+    )
+    expect(screen.getByRole('link', { name: '#INV-DEM236' })).toHaveAttribute(
+      'href',
+      '/ticket/INV-DEM236',
+    )
     expect(screen.queryByRole('link', { name: '#INV-P6Q7R8' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '#INV-X9Y8Z7' })).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/kode booking tiket/i), '#inv-p6q7r8')
+    await user.click(screen.getByRole('link', { name: '#INV-DEM237' }))
+    expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-DEM237')
+
+    cleanup()
+    renderHome()
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
+    await user.type(screen.getByLabelText(/kode booking tiket/i), '#inv-dem237')
     await user.click(screen.getByRole('button', { name: /cek tiket/i }))
 
-    expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-P6Q7R8')
+    expect(screen.getByTestId('location-display')).toHaveTextContent('/ticket/INV-DEM237')
   })
 
   it('menampilkan daftar kartu tiket persegi panjang saat pelanggan sudah login', async () => {
@@ -334,7 +349,8 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
 
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
 
-    expect(screen.queryByText(/akses cepat/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/contoh tiket \(klik untuk lihat\)/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '#INV-DEM237' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /tiket saya/i })).toBeInTheDocument()
 
     const ticketCard = await screen.findByTestId('ticket-card-INV-G8H9J2')
