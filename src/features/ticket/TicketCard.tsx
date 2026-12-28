@@ -27,7 +27,7 @@ import {
   getCancelReasonLabel,
   getRemainingSecondsUntil,
 } from '@/lib/bookingMode'
-import { formatDurasi, formatTanggal } from '@/lib/format'
+import { formatDurasi, formatSafeTanggal } from '@/lib/format'
 import { isActiveStatus } from '@/lib/status'
 
 export interface TicketCardProps {
@@ -261,7 +261,7 @@ export function TicketCard({ ticket, ticketUrl }: TicketCardProps) {
               <span>Tanggal</span>
             </dt>
             <dd className="text-foreground text-right font-medium">
-              {formatTanggal(ticket.tanggal)}
+              {formatSafeTanggal(ticket.tanggal)}
             </dd>
           </div>
 
