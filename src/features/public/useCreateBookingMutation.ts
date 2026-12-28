@@ -12,6 +12,9 @@ export function useCreateBookingMutation() {
         queryKey: queryKeys.slots(variables.business_slug, variables.service_id, variables.tanggal),
       })
       void queryClient.invalidateQueries({
+        queryKey: queryKeys.business(variables.business_slug),
+      })
+      void queryClient.invalidateQueries({
         queryKey: queryKeys.customerBookings,
       })
     },

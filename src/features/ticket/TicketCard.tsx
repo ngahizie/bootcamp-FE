@@ -18,7 +18,7 @@ import {
   getCancelReasonLabel,
   getRemainingSecondsUntil,
 } from '@/lib/bookingMode'
-import { formatDurasi, formatTanggal } from '@/lib/format'
+import { formatDurasi, formatSafeTanggal } from '@/lib/format'
 import { isActiveStatus } from '@/lib/status'
 
 export interface TicketCardProps {
@@ -239,7 +239,7 @@ export function TicketCard({ ticket, ticketUrl, photoUrl }: TicketCardProps) {
           </p>
           <p className="text-sm font-semibold">{ticket.business.nama_usaha}</p>
           <p className="text-xs text-[#6F675C]">
-            {formatTanggal(ticket.tanggal)} · {ticket.jam_mulai} WIB
+            {formatSafeTanggal(ticket.tanggal)} · {ticket.jam_mulai} WIB
           </p>
           <p className="text-xs text-[#6F675C]">{ticket.business.alamat}</p>
         </div>
@@ -265,7 +265,7 @@ export function TicketCard({ ticket, ticketUrl, photoUrl }: TicketCardProps) {
         ) : null}
         <div className="flex items-start justify-between gap-3 py-2.5">
           <dt className="text-[#6F675C]">Tanggal</dt>
-          <dd className="font-medium">{formatTanggal(ticket.tanggal)}</dd>
+          <dd className="font-medium">{formatSafeTanggal(ticket.tanggal)}</dd>
         </div>
         <div className="flex items-start justify-between gap-3 py-2.5">
           <dt className="text-[#6F675C]">{isTableCapacity ? 'Jam Kedatangan' : 'Jam'}</dt>

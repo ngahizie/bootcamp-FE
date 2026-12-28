@@ -46,7 +46,7 @@ import {
 } from '@/features/customerAuth'
 import { usePublicBusinessesQuery } from '@/features/public'
 import { V4Nav, V4TicketStub, V4VenueCard, type V4Tab } from '@/features/v4'
-import { formatTanggal } from '@/lib/format'
+import { formatSafeTanggal } from '@/lib/format'
 import { isValidWa, normalizeWa } from '@/lib/phone'
 import { evaluateStoreAvailability, readStoredBusinessesMap } from '@/lib/storeOperational'
 import { addDaysToYmd, getTodayWIB } from '@/lib/time'
@@ -130,14 +130,6 @@ const CATEGORY_LABEL_MAP: Record<string, string> = {
   'fashion-style': 'Barber',
   health: 'Klinik',
   'restaurant-cafe': 'Kafe',
-}
-
-function formatSafeTanggal(date: string): string {
-  try {
-    return formatTanggal(date)
-  } catch {
-    return date
-  }
 }
 
 const DIRECTORY_META_BY_SLUG = new Map(UMKM_DIRECTORY.map((item) => [item.slug, item]))
@@ -490,7 +482,7 @@ export function HomePage() {
         {businesses.map((umkm) => {
           const meta = DIRECTORY_META_BY_SLUG.get(umkm.slug)
           const liveBusiness = storedBusinesses[umkm.slug]
-          const availability = liveBusiness ? evaluateStoreAvailability(liveBusiness) : null
+          const availability = evaluateStoreAvailability(liveBusiness ?? umkm)
           const isClosed = Boolean(availability?.isClosedToday)
           const imageUrl =
             liveBusiness?.foto_utama || umkm.image_url || meta?.imageUrl || DEFAULT_FALLBACK_IMAGE

@@ -592,6 +592,47 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     expect(within(barberCard).getByRole('button', { name: /^tutup$/i })).toBeDisabled()
   })
 
+  it('menampilkan status toko tutup dari payload API publik tanpa mengandalkan localStorage', async () => {
+    window.localStorage.clear()
+    server.use(
+      http.get('*/api/v1/public/businesses', () => {
+        return HttpResponse.json({
+          success: true,
+          data: {
+            businesses: [
+              {
+                id: 'biz-prod-closed',
+                slug: 'pangkas-rapi-studio',
+                nama_usaha: 'Pangkas Rapi Studio',
+                deskripsi: 'Barbershop lokal',
+                alamat: 'Jl. Buah Batu No. 128',
+                area: 'Buah Batu',
+                category: 'fashion-style',
+                rating: 4.9,
+                starting_price: 35000,
+                image_url: null,
+                lat: -6.935,
+                lng: 107.622,
+                distance_km: 0.4,
+                status_toko: 'closed',
+                tutup_sampai_tanggal: null,
+                hari_libur_rutin: [],
+                tanggal_libur_khusus: [],
+              },
+            ],
+            total: 1,
+          },
+        })
+      }),
+    )
+
+    renderHome()
+
+    const barberCard = await screen.findByTestId('umkm-card-pangkas-rapi-studio')
+    expect(barberCard).toHaveAttribute('data-store-closed', 'true')
+    expect(within(barberCard).getByRole('button', { name: /^tutup$/i })).toBeDisabled()
+  })
+
   it('menampilkan empty state dan error retry di tab Aktivitas berdasarkan respons API', async () => {
     window.localStorage.setItem(
       'siram_customer_session_v1',

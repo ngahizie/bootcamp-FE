@@ -54,6 +54,27 @@ export function formatTanggal(date: string | Date): string {
 }
 
 /**
+ * Wrapper aman untuk `formatTanggal`: menerima `YYYY-MM-DD`, string ISO, atau `Date`.
+ * Jika input tidak dapat diformat, mengembalikan string aslinya tanpa melempar Error.
+ */
+export function formatSafeTanggal(date: string | Date): string {
+  if (typeof date === 'string') {
+    if (isValidDateString(date)) {
+      return formatTanggal(date)
+    }
+    const parsed = new Date(date)
+    if (!Number.isNaN(parsed.getTime())) {
+      return tanggalWibFormatter.format(parsed)
+    }
+    return date
+  }
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+  return tanggalWibFormatter.format(date)
+}
+
+/**
  * Memformat durasi menit menjadi teks ringkas Bahasa Indonesia,
  * contoh: `45` → `"45 menit"`, `60` → `"1 jam"`, `90` → `"1 jam 30 menit"`.
  */

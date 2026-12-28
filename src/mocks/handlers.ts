@@ -545,6 +545,10 @@ export const handlers = [
         lat: bizLat,
         lng: bizLng,
         distance_km: distanceKm,
+        status_toko: biz.status_toko ?? 'open',
+        tutup_sampai_tanggal: biz.tutup_sampai_tanggal ?? null,
+        hari_libur_rutin: biz.hari_libur_rutin,
+        tanggal_libur_khusus: biz.tanggal_libur_khusus,
       }
     })
 
