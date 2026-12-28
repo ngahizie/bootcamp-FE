@@ -24,6 +24,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { getCustomerBookings, getFriendlyErrorMessage, isApiError, queryKeys } from '@/api'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { BrandLogo, EmptyState, ErrorState, LoadingSkeleton } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import {
@@ -147,6 +148,14 @@ const CATEGORY_LABEL_MAP: Record<string, string> = {
   'restaurant-cafe': 'Restaurant / Cafe',
 }
 
+function formatSafeTanggal(date: string): string {
+  try {
+    return formatTanggal(date)
+  } catch {
+    return date
+  }
+}
+
 const DIRECTORY_META_BY_SLUG = new Map(UMKM_DIRECTORY.map((item) => [item.slug, item]))
 function getInitials(nama: string): string {
   const parts = nama.trim().split(/\s+/).filter(Boolean)
@@ -228,7 +237,9 @@ export function HomePage() {
     [customerUser],
   )
   const myTickets = useMemo<LocalBookingItem[]>(() => {
-    const apiList = Array.isArray(customerBookingsQuery.data) ? customerBookingsQuery.data : []
+    const apiList = Array.isArray(customerBookingsQuery.data)
+      ? customerBookingsQuery.data.filter((item) => Boolean(item && typeof item === 'object'))
+      : []
     const mappedApi: LocalBookingItem[] = apiList.map((item) => ({
       id: item.id,
       kode_booking: item.kode_booking,
@@ -901,109 +912,120 @@ export function HomePage() {
             </div>
 
             {customerUser ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between px-1">
-                  <h2 className="text-foreground text-sm font-bold sm:text-base">Tiket Saya</h2>
-                  {myTickets.length > 0 ? (
-                    <span className="text-muted-foreground text-xs">{myTickets.length} tiket</span>
-                  ) : null}
-                </div>
+              <ErrorBoundary
+                variant="section"
+                resetKey={activeTab}
+                title="Gagal memuat tiket Anda"
+                onReset={() => {
+                  void customerBookingsQuery.refetch()
+                }}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-foreground text-sm font-bold sm:text-base">Tiket Saya</h2>
+                    {myTickets.length > 0 ? (
+                      <span className="text-muted-foreground text-xs">
+                        {myTickets.length} tiket
+                      </span>
+                    ) : null}
+                  </div>
 
-                {customerBookingsQuery.isLoading && myTickets.length === 0 ? (
-                  <LoadingSkeleton variant="list" count={2} label="Memuat tiket saya..." />
-                ) : customerBookingsQuery.isError && myTickets.length === 0 ? (
-                  isApiError(customerBookingsQuery.error) &&
-                  customerBookingsQuery.error.status === 401 ? (
+                  {customerBookingsQuery.isLoading && myTickets.length === 0 ? (
+                    <LoadingSkeleton variant="list" count={2} label="Memuat tiket saya..." />
+                  ) : customerBookingsQuery.isError && myTickets.length === 0 ? (
+                    isApiError(customerBookingsQuery.error) &&
+                    customerBookingsQuery.error.status === 401 ? (
+                      <div className="bg-card border-border flex flex-col items-center justify-center gap-3 rounded-2xl border p-6 text-center shadow-2xs">
+                        <p className="text-muted-foreground text-xs sm:text-sm">
+                          Sesi masuk Anda telah berakhir. Masuk kembali untuk melihat tiket Anda.
+                        </p>
+                        <Button
+                          asChild
+                          size="sm"
+                          className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 rounded-full px-6"
+                        >
+                          <Link to="/login">Masuk</Link>
+                        </Button>
+                      </div>
+                    ) : (
+                      <ErrorState
+                        title="Gagal memuat tiket Anda"
+                        message={getFriendlyErrorMessage(customerBookingsQuery.error)}
+                        onRetry={() => {
+                          void customerBookingsQuery.refetch()
+                        }}
+                      />
+                    )
+                  ) : myTickets.length === 0 ? (
                     <div className="bg-card border-border flex flex-col items-center justify-center gap-3 rounded-2xl border p-6 text-center shadow-2xs">
                       <p className="text-muted-foreground text-xs sm:text-sm">
-                        Sesi masuk Anda telah berakhir. Masuk kembali untuk melihat tiket Anda.
+                        Belum ada tiket reservasi atas nama {customerUser.nama}.
                       </p>
                       <Button
-                        asChild
+                        type="button"
                         size="sm"
-                        className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 rounded-full px-6"
+                        onClick={() => setActiveTab('home')}
+                        className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 rounded-full"
                       >
-                        <Link to="/login">Masuk</Link>
+                        Jelajahi UMKM
                       </Button>
                     </div>
                   ) : (
-                    <ErrorState
-                      title="Gagal memuat tiket Anda"
-                      message={getFriendlyErrorMessage(customerBookingsQuery.error)}
-                      onRetry={() => {
-                        void customerBookingsQuery.refetch()
-                      }}
-                    />
-                  )
-                ) : myTickets.length === 0 ? (
-                  <div className="bg-card border-border flex flex-col items-center justify-center gap-3 rounded-2xl border p-6 text-center shadow-2xs">
-                    <p className="text-muted-foreground text-xs sm:text-sm">
-                      Belum ada tiket reservasi atas nama {customerUser.nama}.
-                    </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setActiveTab('home')}
-                      className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 rounded-full"
-                    >
-                      Jelajahi UMKM
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {myTickets.map((booking) => {
-                      const statusKey = booking.status ?? 'menunggu'
-                      const statusLabel = BOOKING_STATUS_LABEL[statusKey] ?? statusKey
-                      const statusClass =
-                        BOOKING_STATUS_CLASS[statusKey] ?? 'bg-muted text-muted-foreground'
-                      return (
-                        <Link
-                          key={booking.id}
-                          to={`/ticket/${booking.kode_booking}`}
-                          data-testid={`ticket-card-${booking.kode_booking}`}
-                          className="bg-card border-border hover:border-brand-accent/60 group flex w-full items-center justify-between gap-4 rounded-2xl border p-4 shadow-2xs transition-all hover:shadow-md"
-                        >
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-foreground font-mono text-sm font-bold">
-                                #{booking.kode_booking}
-                              </span>
-                              <span
-                                className={cn(
-                                  'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                                  statusClass,
-                                )}
-                              >
-                                {statusLabel}
-                              </span>
-                            </div>
-                            <p className="text-foreground truncate text-sm font-semibold">
-                              {booking.businessName ?? 'Reservasi UMKM'}
-                              {booking.serviceName ? ` • ${booking.serviceName}` : ''}
-                            </p>
-                            {booking.tanggal ? (
-                              <p className="text-muted-foreground truncate text-xs tabular-nums">
-                                {formatTanggal(booking.tanggal)}
-                                {booking.jam_mulai
-                                  ? ` • ${booking.jam_mulai}${booking.jam_selesai ? `–${booking.jam_selesai}` : ''}`
-                                  : ''}
+                    <div className="space-y-2.5">
+                      {myTickets.map((booking) => {
+                        const statusKey = booking.status ?? 'menunggu'
+                        const statusLabel = BOOKING_STATUS_LABEL[statusKey] ?? statusKey
+                        const statusClass =
+                          BOOKING_STATUS_CLASS[statusKey] ?? 'bg-muted text-muted-foreground'
+                        return (
+                          <Link
+                            key={booking.id}
+                            to={`/ticket/${booking.kode_booking}`}
+                            data-testid={`ticket-card-${booking.kode_booking}`}
+                            className="bg-card border-border hover:border-brand-accent/60 group flex w-full items-center justify-between gap-4 rounded-2xl border p-4 shadow-2xs transition-all hover:shadow-md"
+                          >
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-foreground font-mono text-sm font-bold">
+                                  #{booking.kode_booking}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                                    statusClass,
+                                  )}
+                                >
+                                  {statusLabel}
+                                </span>
+                              </div>
+                              <p className="text-foreground truncate text-sm font-semibold">
+                                {booking.businessName ?? 'Reservasi UMKM'}
+                                {booking.serviceName ? ` • ${booking.serviceName}` : ''}
                               </p>
-                            ) : null}
-                          </div>
+                              {booking.tanggal ? (
+                                <p className="text-muted-foreground truncate text-xs tabular-nums">
+                                  {formatSafeTanggal(booking.tanggal)}
+                                  {booking.jam_mulai
+                                    ? ` • ${booking.jam_mulai}${booking.jam_selesai ? `–${booking.jam_selesai}` : ''}`
+                                    : ''}
+                                </p>
+                              ) : null}
+                            </div>
 
-                          <div className="text-brand-accent flex shrink-0 items-center gap-1 text-xs font-semibold">
-                            <span>Buka</span>
-                            <ChevronRightIcon
-                              className="size-4 transition-transform group-hover:translate-x-0.5"
-                              aria-hidden="true"
-                            />
-                          </div>
-                        </Link>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
+                            <div className="text-brand-accent flex shrink-0 items-center gap-1 text-xs font-semibold">
+                              <span>Buka</span>
+                              <ChevronRightIcon
+                                className="size-4 transition-transform group-hover:translate-x-0.5"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              </ErrorBoundary>
             ) : null}
           </section>
         ) : null}
@@ -1026,10 +1048,19 @@ export function HomePage() {
               </Button>
             </section>
           ) : (
-            <CustomerActivitySection
-              customerName={customerUser.nama}
-              onExploreUmkm={() => setActiveTab('home')}
-            />
+            <ErrorBoundary
+              variant="section"
+              resetKey={activeTab}
+              title="Gagal memuat aktivitas antrean"
+              onReset={() => {
+                void customerBookingsQuery.refetch()
+              }}
+            >
+              <CustomerActivitySection
+                customerName={customerUser.nama}
+                onExploreUmkm={() => setActiveTab('home')}
+              />
+            </ErrorBoundary>
           )
         ) : null}
 

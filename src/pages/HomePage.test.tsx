@@ -647,4 +647,113 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
       within(freshRender.container).getByRole('link', { name: /lihat tiket/i }),
     ).toHaveAttribute('href', '/ticket/API-123456')
   })
+
+  it('menampilkan pesan error spesifik di tab Aktivitas saat API gagal dan Coba Lagi tetap di Aktivitas lalu memuat ulang', async () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        nama: 'Budi Santoso',
+        email: 'budi@example.com',
+        telepon: '081234567890',
+      }),
+    )
+
+    let attempt = 0
+    server.use(
+      http.get('*/api/v1/public/customers/bookings', () => {
+        attempt += 1
+        if (attempt === 1) {
+          return HttpResponse.json(
+            {
+              success: false,
+              error: {
+                code: 'INTERNAL_ERROR',
+                message: 'Layanan riwayat sedang sibuk, coba lagi sebentar.',
+              },
+            },
+            { status: 500 },
+          )
+        }
+        return HttpResponse.json({
+          success: true,
+          data: {
+            bookings: [
+              {
+                id: 'bk-retry-1',
+                kode_booking: 'INV-RETRY1',
+                business_slug: 'pangkas-rapi-studio',
+                nama_usaha: 'Pangkas Rapi Studio',
+                nama_layanan: 'Cukur Rapi',
+                status: 'menunggu',
+                waktu_mulai: '2026-12-28T11:00:00+07:00',
+                tanggal: '2026-12-28',
+                jam_mulai: '11:00',
+                jam_selesai: '11:30',
+              },
+            ],
+          },
+        })
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderHome()
+
+    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
+
+    expect(await screen.findByText(/gagal memuat aktivitas antrean/i)).toBeInTheDocument()
+    expect(
+      screen.getByText('Layanan riwayat sedang sibuk, coba lagi sebentar.'),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /coba lagi/i }))
+
+    expect(await screen.findByText('#INV-RETRY1')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /aktivitas antrean/i })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /jelajahi umkm/i })).not.toBeInTheDocument()
+  })
+
+  it('tidak crash di tab Aktivitas maupun Tiket saat BE mengirim status tak dikenal atau tanggal tidak standar', async () => {
+    window.localStorage.setItem(
+      'siram_customer_session_v1',
+      JSON.stringify({
+        nama: 'Budi Santoso',
+        email: 'budi@example.com',
+        telepon: '081234567890',
+      }),
+    )
+
+    server.use(
+      http.get('*/api/v1/public/customers/bookings', () => {
+        return HttpResponse.json({
+          success: true,
+          data: {
+            bookings: [
+              null,
+              {
+                id: 'bk-weird-1',
+                kode_booking: 'INV-WEIRD1',
+                nama_usaha: 'Kafe Aneh',
+                nama_layanan: 'Meja Pojok',
+                status: 'unknown_status',
+                waktu_mulai: '2026-12-28T14:00:00Z',
+                tanggal: '2026-12-28T00:00:00Z',
+                jam_mulai: '14:00',
+              },
+            ],
+          },
+        })
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderHome()
+
+    await user.click(screen.getByRole('button', { name: /^aktivitas$/i }))
+    expect(await screen.findByText('#INV-WEIRD1')).toBeInTheDocument()
+    expect(screen.getByText('unknown_status')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^tiket$/i }))
+    expect(await screen.findByText('#INV-WEIRD1')).toBeInTheDocument()
+  })
 })

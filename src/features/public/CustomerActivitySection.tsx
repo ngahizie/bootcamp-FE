@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CalendarIcon, ClipboardListIcon, StoreIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { getCustomerBookings, getFriendlyErrorMessage, isApiError, queryKeys } from '@/api'
+import type { CustomerBookingItem } from '@/api/types'
 import { EmptyState, ErrorState, LoadingSkeleton, StatusBadge } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { getCancelReasonLabel } from '@/lib/bookingMode'
@@ -14,10 +15,10 @@ export interface CustomerActivitySectionProps {
 }
 
 function formatActivitySchedule(
-  waktuMulai: string,
-  tanggal?: string,
-  jamMulai?: string,
-  jamSelesai?: string,
+  waktuMulai?: string | null,
+  tanggal?: string | null,
+  jamMulai?: string | null,
+  jamSelesai?: string | null,
   isTableCapacity?: boolean,
 ): string {
   if (tanggal && jamMulai) {
@@ -30,16 +31,19 @@ function formatActivitySchedule(
     }
   }
 
-  const parsed = new Date(waktuMulai)
-  if (!Number.isNaN(parsed.getTime())) {
-    try {
-      return `${formatTanggal(getTodayWIB(parsed))} • ${getNowTimeWIB(parsed)} WIB`
-    } catch {
-      return waktuMulai
+  if (waktuMulai) {
+    const parsed = new Date(waktuMulai)
+    if (!Number.isNaN(parsed.getTime())) {
+      try {
+        return `${formatTanggal(getTodayWIB(parsed))} • ${getNowTimeWIB(parsed)} WIB`
+      } catch {
+        return waktuMulai
+      }
     }
+    return waktuMulai
   }
 
-  return waktuMulai
+  return '-'
 }
 
 export function CustomerActivitySection({
@@ -51,7 +55,11 @@ export function CustomerActivitySection({
     queryFn: getCustomerBookings,
   })
 
-  const bookings = Array.isArray(bookingsQuery.data) ? bookingsQuery.data : []
+  const bookings = Array.isArray(bookingsQuery.data)
+    ? bookingsQuery.data.filter((item): item is CustomerBookingItem =>
+        Boolean(item && typeof item === 'object'),
+      )
+    : []
   const isUnauthorized = isApiError(bookingsQuery.error) && bookingsQuery.error.status === 401
 
   return (
@@ -109,59 +117,64 @@ export function CustomerActivitySection({
         />
       ) : (
         <div className="space-y-3">
-          {bookings.map((booking) => (
-            <article
-              key={booking.id}
-              className="bg-card border-border flex flex-col gap-3 rounded-2xl border p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-foreground font-mono text-sm font-bold">
-                    #{booking.kode_booking}
-                  </p>
-                  <StatusBadge status={booking.status} />
-                </div>
-                <p className="text-foreground inline-flex max-w-full items-center gap-1.5 text-sm font-semibold">
-                  <StoreIcon
-                    className="text-muted-foreground size-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{booking.nama_usaha}</span>
-                </p>
-                <p className="text-muted-foreground truncate text-xs">
-                  {booking.nama_layanan}
-                  {typeof booking.jumlah_tamu === 'number' && booking.jumlah_tamu > 0
-                    ? ` · ${booking.jumlah_tamu} tamu`
-                    : ''}
-                </p>
-                <p className="text-muted-foreground inline-flex items-center gap-1.5 text-xs tabular-nums">
-                  <CalendarIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    {formatActivitySchedule(
-                      booking.waktu_mulai,
-                      booking.tanggal,
-                      booking.jam_mulai,
-                      booking.jam_selesai,
-                      booking.booking_mode === 'table_capacity',
-                    )}
-                  </span>
-                </p>
-                {booking.status === 'batal' && booking.cancel_reason ? (
-                  <p className="text-xs font-medium text-rose-700 dark:text-rose-400">
-                    {getCancelReasonLabel(booking.cancel_reason)}
-                  </p>
-                ) : null}
-              </div>
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                className="min-h-11 w-full shrink-0 rounded-full sm:w-auto"
+          {bookings.map((booking, index) => {
+            const bookingCode = typeof booking.kode_booking === 'string' ? booking.kode_booking : ''
+            return (
+              <article
+                key={booking.id || bookingCode || `activity-${index}`}
+                className="bg-card border-border flex flex-col gap-3 rounded-2xl border p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
               >
-                <Link to={`/ticket/${encodeURIComponent(booking.kode_booking)}`}>Lihat Tiket</Link>
-              </Button>
-            </article>
-          ))}
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-foreground font-mono text-sm font-bold">
+                      #{bookingCode || '-'}
+                    </p>
+                    <StatusBadge status={booking.status} />
+                  </div>
+                  <p className="text-foreground inline-flex max-w-full items-center gap-1.5 text-sm font-semibold">
+                    <StoreIcon
+                      className="text-muted-foreground size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{booking.nama_usaha || 'UMKM SIRAM'}</span>
+                  </p>
+                  <p className="text-muted-foreground truncate text-xs">
+                    {booking.nama_layanan || 'Layanan Reservasi'}
+                    {typeof booking.jumlah_tamu === 'number' && booking.jumlah_tamu > 0
+                      ? ` · ${booking.jumlah_tamu} tamu`
+                      : ''}
+                  </p>
+                  <p className="text-muted-foreground inline-flex items-center gap-1.5 text-xs tabular-nums">
+                    <CalendarIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {formatActivitySchedule(
+                        booking.waktu_mulai,
+                        booking.tanggal,
+                        booking.jam_mulai,
+                        booking.jam_selesai,
+                        booking.booking_mode === 'table_capacity',
+                      )}
+                    </span>
+                  </p>
+                  {booking.status === 'batal' && booking.cancel_reason ? (
+                    <p className="text-xs font-medium text-rose-700 dark:text-rose-400">
+                      {getCancelReasonLabel(booking.cancel_reason)}
+                    </p>
+                  ) : null}
+                </div>
+                {bookingCode ? (
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11 w-full shrink-0 rounded-full sm:w-auto"
+                  >
+                    <Link to={`/ticket/${encodeURIComponent(bookingCode)}`}>Lihat Tiket</Link>
+                  </Button>
+                ) : null}
+              </article>
+            )
+          })}
         </div>
       )}
     </section>
