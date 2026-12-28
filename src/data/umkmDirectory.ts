@@ -32,42 +32,6 @@ export interface UmkmDirectoryItem {
   imageUrl: string
 }
 
-export const UMKM_CATEGORIES: ReadonlyArray<{
-  id: UmkmCategoryFilter
-  label: string
-  shortLabel: string
-  imageUrl: string
-}> = [
-  {
-    id: 'all',
-    label: 'Semua UMKM',
-    shortLabel: 'Semua',
-    imageUrl:
-      'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    id: 'fashion-style',
-    label: 'Fashion / Style',
-    shortLabel: 'Fashion & Style',
-    imageUrl:
-      'https://images.unsplash.com/photo-1585747860715-2ba37e788b70?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    id: 'health',
-    label: 'Health',
-    shortLabel: 'Health',
-    imageUrl:
-      'https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    id: 'restaurant-cafe',
-    label: 'Restaurant / Cafe',
-    shortLabel: 'Resto & Cafe',
-    imageUrl:
-      'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=500&q=80',
-  },
-]
-
 export const DISTANCE_FILTERS: ReadonlyArray<{
   value: DistanceFilterOption
   label: string

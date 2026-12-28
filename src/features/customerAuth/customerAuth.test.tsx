@@ -100,7 +100,7 @@ describe('CustomerAuth', () => {
 
     renderCustomerAuthRoute('/login')
 
-    await user.click(screen.getByRole('button', { name: /masuk dengan google/i }))
+    await user.click(screen.getByRole('button', { name: /lanjut dengan google/i }))
 
     await waitFor(() => {
       expect(screen.getByTestId('location-display')).toHaveTextContent('/')
@@ -165,13 +165,13 @@ describe('CustomerAuth', () => {
     await user.type(screen.getByLabelText(/^email$/i), 'siti@example.com')
     await user.type(screen.getByLabelText(/nomor telepon/i), '081222333444')
     await user.type(screen.getByLabelText(/^password$/i), 'rahasia123')
-    await user.type(screen.getByLabelText(/konfirmasi password/i), 'berbeda123')
+    await user.type(screen.getByLabelText(/ulangi password/i), 'berbeda123')
     await user.click(screen.getByRole('button', { name: /^daftar$/i }))
 
     expect(screen.getByRole('alert')).toHaveTextContent(/konfirmasi password tidak cocok/i)
 
-    await user.clear(screen.getByLabelText(/konfirmasi password/i))
-    await user.type(screen.getByLabelText(/konfirmasi password/i), 'rahasia123')
+    await user.clear(screen.getByLabelText(/ulangi password/i))
+    await user.type(screen.getByLabelText(/ulangi password/i), 'rahasia123')
     await user.click(screen.getByRole('button', { name: /^daftar$/i }))
 
     await waitFor(() => {
