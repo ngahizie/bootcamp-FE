@@ -38,7 +38,7 @@ import {
   type UmkmCategoryFilter,
   type UmkmSortOption,
 } from '@/data/umkmDirectory'
-import type { CustomerProfile } from '@/api'
+import type { BookingStatus, CustomerProfile } from '@/api'
 import {
   readCustomerSession,
   saveCustomerSession,
@@ -51,7 +51,6 @@ import { isValidWa, normalizeWa } from '@/lib/phone'
 import { evaluateStoreAvailability, readStoredBusinessesMap } from '@/lib/storeOperational'
 import { addDaysToYmd, getTodayWIB } from '@/lib/time'
 import { isActiveStatus, isTerminalStatus } from '@/lib/status'
-import type { BookingStatus } from '@/api'
 
 type CustomerTab = V4Tab
 type TempatDayFilter = 'today' | 'tomorrow'
