@@ -167,11 +167,13 @@ export function BookingPage({
     const customer = customerAuth?.customer
     if (!customer || prefilledCustomerRef.current) return
     prefilledCustomerRef.current = true
-    if (!form.getValues('nama_pelanggan').trim()) {
-      form.setValue('nama_pelanggan', customer.nama, { shouldValidate: true })
+    const customerName = customer.nama?.trim() ?? ''
+    if (customerName && !form.getValues('nama_pelanggan').trim()) {
+      form.setValue('nama_pelanggan', customerName, { shouldValidate: true })
     }
-    if (!form.getValues('no_wa').trim()) {
-      form.setValue('no_wa', customer.telepon ?? '', { shouldValidate: true })
+    const customerPhone = customer.telepon?.trim() ?? ''
+    if (customerPhone && !form.getValues('no_wa').trim()) {
+      form.setValue('no_wa', customerPhone, { shouldValidate: true })
     }
   }, [customerAuth?.customer, form])
 
@@ -353,9 +355,18 @@ export function BookingPage({
             'catatan',
           ])
           let hasFieldError = false
+          const detailField =
+            typeof error.details.field === 'string' ? error.details.field : undefined
+          if (detailField && validFields.has(detailField as keyof BookingFormValues)) {
+            form.setError(detailField as keyof BookingFormValues, {
+              type: 'server',
+              message: error.message || getFriendlyErrorMessage(error),
+            })
+            hasFieldError = true
+          }
           for (const [field, message] of Object.entries(error.details)) {
             if (validFields.has(field as keyof BookingFormValues) && typeof message === 'string') {
-              form.setError(field as keyof BookingFormValues, { message })
+              form.setError(field as keyof BookingFormValues, { type: 'server', message })
               hasFieldError = true
             }
           }

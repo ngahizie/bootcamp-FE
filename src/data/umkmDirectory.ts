@@ -2,8 +2,6 @@ export type UmkmCategory = 'fashion-style' | 'health' | 'restaurant-cafe'
 
 export type UmkmCategoryFilter = 'all' | UmkmCategory
 
-export type DistanceFilterOption = 'all' | '1' | '3' | '5'
-
 export type UmkmSortOption = 'nearest' | 'rating' | 'cheapest'
 
 export interface Coordinates {
@@ -31,17 +29,6 @@ export interface UmkmDirectoryItem {
   accentBadge: string
   imageUrl: string
 }
-
-export const DISTANCE_FILTERS: ReadonlyArray<{
-  value: DistanceFilterOption
-  label: string
-  maxKm: number | null
-}> = [
-  { value: 'all', label: 'Semua Jarak', maxKm: null },
-  { value: '1', label: '< 1 km', maxKm: 1 },
-  { value: '3', label: '< 3 km', maxKm: 3 },
-  { value: '5', label: '< 5 km', maxKm: 5 },
-]
 
 export const UMKM_DIRECTORY: ReadonlyArray<UmkmDirectoryItem> = [
   {
@@ -196,72 +183,4 @@ export function formatDistanceKm(distanceKm: number): string {
     return `${Math.round(distanceKm * 1000)} m`
   }
   return `${distanceKm.toFixed(1).replace('.', ',')} km`
-}
-
-export interface UmkmWithDistance extends UmkmDirectoryItem {
-  distanceKm: number
-}
-
-export interface FilterUmkmOptions {
-  query?: string
-  category?: UmkmCategoryFilter
-  distanceFilter?: DistanceFilterOption
-  sortBy?: UmkmSortOption
-  userCoords?: Coordinates | null
-}
-
-export function filterAndSortUmkm(
-  items: ReadonlyArray<UmkmDirectoryItem>,
-  options: FilterUmkmOptions = {},
-): UmkmWithDistance[] {
-  const {
-    query = '',
-    category = 'all',
-    distanceFilter = 'all',
-    sortBy = 'nearest',
-    userCoords = null,
-  } = options
-
-  const normalizedQuery = query.trim().toLowerCase()
-  const maxKm = DISTANCE_FILTERS.find((item) => item.value === distanceFilter)?.maxKm ?? null
-
-  const enriched: UmkmWithDistance[] = items.map((item) => ({
-    ...item,
-    distanceKm: userCoords ? calculateDistanceKm(userCoords, item.coords) : item.defaultDistanceKm,
-  }))
-
-  const filtered = enriched.filter((item) => {
-    if (category !== 'all' && item.category !== category) {
-      return false
-    }
-    if (maxKm !== null && item.distanceKm > maxKm) {
-      return false
-    }
-    if (normalizedQuery.length > 0) {
-      const haystack = [
-        item.nama_usaha,
-        item.deskripsi,
-        item.alamat,
-        item.area,
-        item.categoryLabel,
-        ...item.highlights,
-      ]
-        .join(' ')
-        .toLowerCase()
-      if (!haystack.includes(normalizedQuery)) {
-        return false
-      }
-    }
-    return true
-  })
-
-  return filtered.sort((a, b) => {
-    if (sortBy === 'rating') {
-      return b.rating - a.rating || a.distanceKm - b.distanceKm
-    }
-    if (sortBy === 'cheapest') {
-      return a.startingPrice - b.startingPrice || a.distanceKm - b.distanceKm
-    }
-    return a.distanceKm - b.distanceKm || b.rating - a.rating
-  })
 }
