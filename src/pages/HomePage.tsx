@@ -364,6 +364,9 @@ export function HomePage() {
   const directoryQuery = usePublicBusinessesQuery(directoryParams)
 
   const businesses = useMemo(() => directoryQuery.data?.businesses ?? [], [directoryQuery.data])
+  const venueListMotionKey =
+    businesses.map((business) => business.slug).join('|') ||
+    `${directoryQuery.status}:${selectedCategory}`
 
   const handleUseMyLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -444,65 +447,73 @@ export function HomePage() {
   })
 
   const renderVenueList = (variant: 'home' | 'tempat') => {
-    if (directoryQuery.isPending) {
-      return <LoadingSkeleton variant="card" count={6} label="Memuat daftar UMKM..." />
-    }
-    if (directoryQuery.isError) {
+    const listBody = (() => {
+      if (directoryQuery.isPending) {
+        return <LoadingSkeleton variant="card" count={6} label="Memuat daftar UMKM..." />
+      }
+      if (directoryQuery.isError) {
+        return (
+          <ErrorState
+            title="Gagal memuat daftar UMKM"
+            message={getFriendlyErrorMessage(directoryQuery.error)}
+            onRetry={() => {
+              void directoryQuery.refetch()
+            }}
+          />
+        )
+      }
+      if (businesses.length === 0) {
+        return (
+          <EmptyState
+            icon={<StoreIcon className="size-6" aria-hidden="true" />}
+            title="Tidak ada UMKM yang cocok"
+            description="Coba ubah kata kunci pencarian, kategori, atau perluas batas jarak pencarian Anda."
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResetFilters}
+                className="min-h-11 rounded-full"
+              >
+                Tampilkan Semua UMKM
+              </Button>
+            }
+          />
+        )
+      }
       return (
-        <ErrorState
-          title="Gagal memuat daftar UMKM"
-          message={getFriendlyErrorMessage(directoryQuery.error)}
-          onRetry={() => {
-            void directoryQuery.refetch()
-          }}
-        />
+        <div className="space-y-3">
+          {businesses.map((umkm) => {
+            const meta = DIRECTORY_META_BY_SLUG.get(umkm.slug)
+            const liveBusiness = storedBusinesses[umkm.slug]
+            const availability = evaluateStoreAvailability(liveBusiness ?? umkm)
+            const isClosed = Boolean(availability?.isClosedToday)
+            const imageUrl =
+              liveBusiness?.foto_utama || umkm.image_url || meta?.imageUrl || DEFAULT_FALLBACK_IMAGE
+            const categoryLabel =
+              (umkm.category ? CATEGORY_LABEL_MAP[umkm.category] : undefined) ??
+              meta?.categoryLabel ??
+              'UMKM Jasa'
+            return (
+              <V4VenueCard
+                key={umkm.slug}
+                umkm={{ ...umkm, nama_usaha: liveBusiness?.nama_usaha || umkm.nama_usaha }}
+                date={variant === 'tempat' ? slotDate : todayYmd}
+                imageUrl={imageUrl}
+                categoryLabel={categoryLabel}
+                isClosed={isClosed}
+                closedLabel={availability?.badgeLabel}
+                variant={variant}
+              />
+            )
+          })}
+        </div>
       )
-    }
-    if (businesses.length === 0) {
-      return (
-        <EmptyState
-          icon={<StoreIcon className="size-6" aria-hidden="true" />}
-          title="Tidak ada UMKM yang cocok"
-          description="Coba ubah kata kunci pencarian, kategori, atau perluas batas jarak pencarian Anda."
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleResetFilters}
-              className="min-h-11 rounded-full"
-            >
-              Tampilkan Semua UMKM
-            </Button>
-          }
-        />
-      )
-    }
+    })()
+
     return (
-      <div className="space-y-3">
-        {businesses.map((umkm) => {
-          const meta = DIRECTORY_META_BY_SLUG.get(umkm.slug)
-          const liveBusiness = storedBusinesses[umkm.slug]
-          const availability = evaluateStoreAvailability(liveBusiness ?? umkm)
-          const isClosed = Boolean(availability?.isClosedToday)
-          const imageUrl =
-            liveBusiness?.foto_utama || umkm.image_url || meta?.imageUrl || DEFAULT_FALLBACK_IMAGE
-          const categoryLabel =
-            (umkm.category ? CATEGORY_LABEL_MAP[umkm.category] : undefined) ??
-            meta?.categoryLabel ??
-            'UMKM Jasa'
-          return (
-            <V4VenueCard
-              key={umkm.slug}
-              umkm={{ ...umkm, nama_usaha: liveBusiness?.nama_usaha || umkm.nama_usaha }}
-              date={variant === 'tempat' ? slotDate : todayYmd}
-              imageUrl={imageUrl}
-              categoryLabel={categoryLabel}
-              isClosed={isClosed}
-              closedLabel={availability?.badgeLabel}
-              variant={variant}
-            />
-          )
-        })}
+      <div key={venueListMotionKey} className="page-enter" data-testid="venue-list">
+        {listBody}
       </div>
     )
   }
@@ -525,397 +536,407 @@ export function HomePage() {
 
   return (
     <div className="siram-v4 flex min-h-svh flex-col">
-      <main className="mx-auto w-full max-w-lg flex-1 space-y-5 px-4 pt-5 pb-24">
-        {activeTab === 'home' ? (
-          <>
-            <header className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[1.65rem] leading-none font-extrabold tracking-tight">SIRAM</p>
-                <p className="mt-1 text-[12px] text-[#6F675C]">Pesan tempat, pantau giliran</p>
-              </div>
-              <div className="flex items-center gap-2">
-                {customerUser ? (
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-5 pb-24">
+        <div key={activeTab} className="page-enter space-y-5">
+          {activeTab === 'home' ? (
+            <>
+              <header className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[1.65rem] leading-none font-extrabold tracking-tight">SIRAM</p>
+                  <p className="mt-1 text-[12px] text-[#6F675C]">Pesan tempat, pantau giliran</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {!customerUser ? (
+                    <button
+                      type="button"
+                      onClick={() => void navigate('/login')}
+                      className="v4-chip"
+                    >
+                      Masuk
+                    </button>
+                  ) : null}
                   <button
                     type="button"
-                    onClick={() => setActiveTab('akun')}
-                    className="v4-chip max-w-36 truncate"
+                    onClick={handleUseMyLocation}
+                    disabled={locating}
+                    className="v4-chip v4-location-chip inline-flex items-center"
                   >
-                    {customerUser.nama}
+                    {locationChip}
                   </button>
-                ) : (
-                  <button type="button" onClick={() => void navigate('/login')} className="v4-chip">
-                    Masuk
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleUseMyLocation}
-                  disabled={locating}
-                  className="v4-chip inline-flex items-center"
-                >
-                  {locationChip}
-                </button>
-              </div>
-            </header>
+                </div>
+              </header>
 
-            {activeTicket ? (
-              <Link
-                to={`/ticket/${activeTicket.kode_booking}`}
-                className="block rounded-[1.35rem] bg-[#123524] px-4 py-4 text-white"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold tracking-[0.16em] text-[#C5D9CC]">
-                      GILIRAN ANDA HARI INI
-                    </p>
-                    <p className="mt-1 truncate text-lg font-extrabold">
-                      {activeTicket.businessName ?? 'Reservasi UMKM'}
-                    </p>
-                    <p className="mt-1 text-xs text-[#C5D9CC]">{ticketDetail(activeTicket)}</p>
-                    <p className="mt-1 text-xs text-[#C5D9CC]">
-                      {activeTicket.kode_booking} ·{' '}
-                      {activeTicket.status === 'sedang_dilayani' ? 'Sedang Dilayani' : 'Menunggu'}
-                    </p>
-                    {activeTicketQuery.data?.estimasi_antrean_ke ? (
-                      <p className="mt-2 text-xs text-[#C5D9CC]">
-                        {Math.max(0, activeTicketQuery.data.estimasi_antrean_ke - 1)} orang di depan
-                        {activeTicketQuery.data.status === 'menunggu'
-                          ? ` · perkiraan ${Math.max(0, activeTicketQuery.data.estimasi_antrean_ke - 1) * activeTicketQuery.data.service.durasi_menit} menit`
-                          : ''}
+              {activeTicket ? (
+                <Link
+                  to={`/ticket/${activeTicket.kode_booking}`}
+                  className="block rounded-[1.35rem] bg-[#123524] px-4 py-4 text-white"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold tracking-[0.16em] text-[#C5D9CC]">
+                        GILIRAN ANDA HARI INI
                       </p>
+                      <p className="mt-1 truncate text-lg font-extrabold">
+                        {activeTicket.businessName ?? 'Reservasi UMKM'}
+                      </p>
+                      <p className="mt-1 text-xs text-[#C5D9CC]">{ticketDetail(activeTicket)}</p>
+                      <p className="mt-1 text-xs text-[#C5D9CC]">
+                        {activeTicket.kode_booking} ·{' '}
+                        {activeTicket.status === 'sedang_dilayani' ? 'Sedang Dilayani' : 'Menunggu'}
+                      </p>
+                      {activeTicketQuery.data?.estimasi_antrean_ke ? (
+                        <p className="mt-2 text-xs text-[#C5D9CC]">
+                          {Math.max(0, activeTicketQuery.data.estimasi_antrean_ke - 1)} orang di
+                          depan
+                          {activeTicketQuery.data.status === 'menunggu'
+                            ? ` · perkiraan ${Math.max(0, activeTicketQuery.data.estimasi_antrean_ke - 1) * activeTicketQuery.data.service.durasi_menit} menit`
+                            : ''}
+                        </p>
+                      ) : null}
+                    </div>
+                    <p className="text-4xl font-extrabold tabular-nums">
+                      {activeTicketQuery.data?.estimasi_antrean_ke ?? '—'}
+                    </p>
+                  </div>
+                </Link>
+              ) : null}
+
+              <section className="space-y-3">
+                <h1 className="text-lg font-extrabold tracking-tight">Pesan tempat</h1>
+                <div role="group" aria-label="Kategori UMKM" className="flex flex-wrap gap-2">
+                  {categoryChips.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      aria-pressed={selectedCategory === chip.id}
+                      onClick={() => setSelectedCategory(chip.id)}
+                      className="v4-chip"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+                {hasActiveFilters ? (
+                  <Button type="button" variant="ghost" size="sm" onClick={handleResetFilters}>
+                    Reset Filter
+                  </Button>
+                ) : null}
+                {renderVenueList('home')}
+              </section>
+            </>
+          ) : null}
+
+          {activeTab === 'tempat' ? (
+            <section className="space-y-4">
+              <div>
+                <h1 className="text-2xl font-extrabold tracking-tight">Pilih tempat</h1>
+                <p className="mt-1 text-[13px] text-[#6F675C]">
+                  Lihat slot hari ini, lalu ambil nomor antrean.
+                </p>
+              </div>
+              <div className="relative">
+                <SearchIcon
+                  className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#6F675C]"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  aria-label="Cari UMKM, layanan, atau lokasi"
+                  placeholder="Cari UMKM, layanan, atau area"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  className="v4-input pr-10 pl-10"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    aria-label="Hapus pencarian"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute top-1/2 right-3 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-[#6F675C]"
+                  >
+                    <XIcon className="size-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex items-start gap-3">
+                <div
+                  role="group"
+                  aria-label="Filter tanggal"
+                  className="min-w-0 flex-1 space-y-1.5"
+                >
+                  <p className="text-[11px] font-semibold tracking-wide text-[#6F675C]">Tanggal</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        { id: 'today', label: 'Hari ini' },
+                        { id: 'tomorrow', label: 'Besok' },
+                      ] as const
+                    ).map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        aria-pressed={tempatDay === option.id}
+                        onClick={() => setTempatDay(option.id)}
+                        className="v4-chip"
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div aria-hidden="true" className="mt-5 w-px self-stretch bg-[#E4DCCF]" />
+                <div role="group" aria-label="Urutan daftar" className="min-w-0 flex-1 space-y-1.5">
+                  <p className="text-[11px] font-semibold tracking-wide text-[#6F675C]">Urutan</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={sortBy === 'nearest'}
+                      onClick={() => setSortBy('nearest')}
+                      className="v4-chip"
+                    >
+                      Terdekat
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={sortBy === 'rating'}
+                      onClick={() => setSortBy('rating')}
+                      className="v4-chip"
+                    >
+                      Rating Tertinggi
+                    </button>
+                  </div>
+                </div>
+              </div>
+              {renderVenueList('tempat')}
+            </section>
+          ) : null}
+
+          {activeTab === 'tiket' ? (
+            <section id="cek-tiket" aria-labelledby="check-ticket-heading" className="space-y-4">
+              <div>
+                <h1 id="check-ticket-heading" className="text-2xl font-extrabold tracking-tight">
+                  Tiket antrean
+                </h1>
+                <p className="mt-1 text-[13px] text-[#6F675C]">
+                  Tunjukkan sobekan ini saat tiba di tempat.
+                </p>
+              </div>
+
+              {customerUser ? (
+                <ErrorBoundary
+                  variant="section"
+                  resetKey={activeTab}
+                  title="Gagal memuat tiket Anda"
+                  onReset={() => {
+                    void customerBookingsQuery.refetch()
+                  }}
+                >
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <h2 className="text-sm font-bold text-[#6F675C]">Sedang berjalan</h2>
+                      <h2 className="sr-only">Tiket Saya</h2>
+                      {customerBookingsQuery.isLoading && myTickets.length === 0 ? (
+                        <LoadingSkeleton variant="list" count={2} label="Memuat tiket saya..." />
+                      ) : customerBookingsQuery.isError && myTickets.length === 0 ? (
+                        isApiError(customerBookingsQuery.error) &&
+                        customerBookingsQuery.error.status === 401 ? (
+                          <div className="v4-card p-5 text-center">
+                            <p className="text-sm text-[#6F675C]">
+                              Sesi masuk Anda telah berakhir. Masuk kembali untuk melihat tiket
+                              Anda.
+                            </p>
+                            <Button asChild className="v4-primary mt-3">
+                              <Link to="/login">Masuk</Link>
+                            </Button>
+                          </div>
+                        ) : (
+                          <ErrorState
+                            title="Gagal memuat tiket Anda"
+                            message={getFriendlyErrorMessage(customerBookingsQuery.error)}
+                            onRetry={() => {
+                              void customerBookingsQuery.refetch()
+                            }}
+                          />
+                        )
+                      ) : runningTickets.length === 0 ? (
+                        <p className="text-sm text-[#6F675C]">Belum ada tiket aktif.</p>
+                      ) : (
+                        runningTickets.map((booking) => (
+                          <V4TicketStub
+                            key={booking.id}
+                            kode={booking.kode_booking}
+                            namaUsaha={booking.businessName ?? 'Reservasi UMKM'}
+                            detail={ticketDetail(booking)}
+                            status={booking.status ?? 'menunggu'}
+                            queueNumber={
+                              booking.kode_booking === activeTicket?.kode_booking
+                                ? activeTicketQuery.data?.estimasi_antrean_ke
+                                : null
+                            }
+                            href={`/ticket/${booking.kode_booking}`}
+                            testId={`ticket-card-${booking.kode_booking}`}
+                          />
+                        ))
+                      )}
+                    </div>
+
+                    {finishedTickets.length > 0 ? (
+                      <div className="space-y-2">
+                        <h2 className="text-sm font-bold text-[#6F675C]">Selesai</h2>
+                        {finishedTickets.map((booking) => (
+                          <V4TicketStub
+                            key={booking.id}
+                            kode={booking.kode_booking}
+                            namaUsaha={booking.businessName ?? 'Reservasi UMKM'}
+                            detail={ticketDetail(booking)}
+                            status={booking.status ?? 'selesai'}
+                            href={`/ticket/${booking.kode_booking}`}
+                            testId={`ticket-card-${booking.kode_booking}`}
+                          />
+                        ))}
+                      </div>
                     ) : null}
                   </div>
-                  <p className="text-4xl font-extrabold tabular-nums">
-                    {activeTicketQuery.data?.estimasi_antrean_ke ?? '—'}
-                  </p>
-                </div>
-              </Link>
-            ) : null}
-
-            <section className="space-y-3">
-              <h1 className="text-lg font-extrabold tracking-tight">Pesan tempat</h1>
-              <div role="group" aria-label="Kategori UMKM" className="flex flex-wrap gap-2">
-                {categoryChips.map((chip) => (
-                  <button
-                    key={chip.id}
+                </ErrorBoundary>
+              ) : (
+                <div className="v4-card p-5 text-center">
+                  <p className="text-sm text-[#6F675C]">Masuk untuk melihat tiket tersimpan.</p>
+                  <Button
                     type="button"
-                    aria-pressed={selectedCategory === chip.id}
-                    onClick={() => setSelectedCategory(chip.id)}
-                    className="v4-chip"
+                    onClick={() => void navigate('/login')}
+                    className="v4-primary mt-3"
                   >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-              {hasActiveFilters ? (
-                <Button type="button" variant="ghost" size="sm" onClick={handleResetFilters}>
-                  Reset Filter
-                </Button>
-              ) : null}
-              {renderVenueList('home')}
-            </section>
-          </>
-        ) : null}
-
-        {activeTab === 'tempat' ? (
-          <section className="space-y-4">
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight">Pilih tempat</h1>
-              <p className="mt-1 text-[13px] text-[#6F675C]">
-                Lihat slot hari ini, lalu ambil nomor antrean.
-              </p>
-            </div>
-            <div className="relative">
-              <SearchIcon
-                className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#6F675C]"
-                aria-hidden="true"
-              />
-              <Input
-                type="search"
-                aria-label="Cari UMKM, layanan, atau lokasi"
-                placeholder="Cari UMKM, layanan, atau area"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                className="v4-input pr-10 pl-10"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  aria-label="Hapus pencarian"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute top-1/2 right-3 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-[#6F675C]"
-                >
-                  <XIcon className="size-4" aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  { id: 'today', label: 'Hari ini' },
-                  { id: 'tomorrow', label: 'Besok' },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={tempatDay === option.id}
-                  onClick={() => setTempatDay(option.id)}
-                  className="v4-chip"
-                >
-                  {option.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-pressed={sortBy === 'nearest'}
-                onClick={() => setSortBy('nearest')}
-                className="v4-chip"
-              >
-                Terdekat
-              </button>
-              <button
-                type="button"
-                aria-pressed={sortBy === 'rating'}
-                onClick={() => setSortBy('rating')}
-                className="v4-chip"
-              >
-                Rating Tertinggi
-              </button>
-            </div>
-            {hasActiveFilters ? (
-              <Button type="button" variant="ghost" size="sm" onClick={handleResetFilters}>
-                Reset Filter
-              </Button>
-            ) : null}
-            {renderVenueList('tempat')}
-          </section>
-        ) : null}
-
-        {activeTab === 'tiket' ? (
-          <section id="cek-tiket" aria-labelledby="check-ticket-heading" className="space-y-4">
-            <div>
-              <h1 id="check-ticket-heading" className="text-2xl font-extrabold tracking-tight">
-                Tiket antrean
-              </h1>
-              <p className="mt-1 text-[13px] text-[#6F675C]">
-                Tunjukkan sobekan ini saat tiba di tempat.
-              </p>
-            </div>
-
-            {customerUser ? (
-              <ErrorBoundary
-                variant="section"
-                resetKey={activeTab}
-                title="Gagal memuat tiket Anda"
-                onReset={() => {
-                  void customerBookingsQuery.refetch()
-                }}
-              >
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <h2 className="text-sm font-bold text-[#6F675C]">Sedang berjalan</h2>
-                    <h2 className="sr-only">Tiket Saya</h2>
-                    {customerBookingsQuery.isLoading && myTickets.length === 0 ? (
-                      <LoadingSkeleton variant="list" count={2} label="Memuat tiket saya..." />
-                    ) : customerBookingsQuery.isError && myTickets.length === 0 ? (
-                      isApiError(customerBookingsQuery.error) &&
-                      customerBookingsQuery.error.status === 401 ? (
-                        <div className="v4-card p-5 text-center">
-                          <p className="text-sm text-[#6F675C]">
-                            Sesi masuk Anda telah berakhir. Masuk kembali untuk melihat tiket Anda.
-                          </p>
-                          <Button asChild className="v4-primary mt-3">
-                            <Link to="/login">Masuk</Link>
-                          </Button>
-                        </div>
-                      ) : (
-                        <ErrorState
-                          title="Gagal memuat tiket Anda"
-                          message={getFriendlyErrorMessage(customerBookingsQuery.error)}
-                          onRetry={() => {
-                            void customerBookingsQuery.refetch()
-                          }}
-                        />
-                      )
-                    ) : runningTickets.length === 0 ? (
-                      <p className="text-sm text-[#6F675C]">Belum ada tiket aktif.</p>
-                    ) : (
-                      runningTickets.map((booking) => (
-                        <V4TicketStub
-                          key={booking.id}
-                          kode={booking.kode_booking}
-                          namaUsaha={booking.businessName ?? 'Reservasi UMKM'}
-                          detail={ticketDetail(booking)}
-                          status={booking.status ?? 'menunggu'}
-                          queueNumber={
-                            booking.kode_booking === activeTicket?.kode_booking
-                              ? activeTicketQuery.data?.estimasi_antrean_ke
-                              : null
-                          }
-                          href={`/ticket/${booking.kode_booking}`}
-                          testId={`ticket-card-${booking.kode_booking}`}
-                        />
-                      ))
-                    )}
-                  </div>
-
-                  {finishedTickets.length > 0 ? (
-                    <div className="space-y-2">
-                      <h2 className="text-sm font-bold text-[#6F675C]">Selesai</h2>
-                      {finishedTickets.map((booking) => (
-                        <V4TicketStub
-                          key={booking.id}
-                          kode={booking.kode_booking}
-                          namaUsaha={booking.businessName ?? 'Reservasi UMKM'}
-                          detail={ticketDetail(booking)}
-                          status={booking.status ?? 'selesai'}
-                          href={`/ticket/${booking.kode_booking}`}
-                          testId={`ticket-card-${booking.kode_booking}`}
-                        />
-                      ))}
-                    </div>
-                  ) : null}
+                    Masuk
+                  </Button>
                 </div>
-              </ErrorBoundary>
-            ) : (
-              <div className="v4-card p-5 text-center">
-                <p className="text-sm text-[#6F675C]">Masuk untuk melihat tiket tersimpan.</p>
+              )}
+
+              <form onSubmit={handleCheckTicket} className="v4-card flex items-center gap-2 p-2">
+                <Input
+                  type="text"
+                  aria-label="Kode booking tiket"
+                  placeholder="Punya kode lain? INV-…"
+                  value={ticketCodeInput}
+                  onChange={(event) => setTicketCodeInput(event.target.value)}
+                  className="min-h-11 flex-1 border-0 bg-transparent font-mono uppercase shadow-none"
+                />
+                <Button
+                  type="submit"
+                  aria-label="Cek tiket"
+                  className="min-h-10 rounded-xl bg-[#0B7A3E] px-4 text-white"
+                >
+                  Cek
+                </Button>
+              </form>
+            </section>
+          ) : null}
+
+          {activeTab === 'akun' ? (
+            !customerUser ? (
+              <section
+                aria-labelledby="akun-heading"
+                className="flex min-h-[60svh] flex-col items-center justify-center p-8 text-center"
+              >
+                <h1 id="akun-heading" className="sr-only">
+                  Akun Pelanggan
+                </h1>
                 <Button
                   type="button"
                   onClick={() => void navigate('/login')}
-                  className="v4-primary mt-3"
+                  className="v4-primary max-w-xs"
                 >
                   Masuk
                 </Button>
-              </div>
-            )}
-
-            <form onSubmit={handleCheckTicket} className="v4-card flex items-center gap-2 p-2">
-              <Input
-                type="text"
-                aria-label="Kode booking tiket"
-                placeholder="Punya kode lain? INV-…"
-                value={ticketCodeInput}
-                onChange={(event) => setTicketCodeInput(event.target.value)}
-                className="min-h-11 flex-1 border-0 bg-transparent font-mono uppercase shadow-none"
-              />
-              <Button
-                type="submit"
-                aria-label="Cek tiket"
-                className="min-h-10 rounded-xl bg-[#0B7A3E] px-4 text-white"
-              >
-                Cek
-              </Button>
-            </form>
-          </section>
-        ) : null}
-
-        {activeTab === 'akun' ? (
-          !customerUser ? (
-            <section
-              aria-labelledby="akun-heading"
-              className="flex min-h-[60svh] flex-col items-center justify-center p-8 text-center"
-            >
-              <h1 id="akun-heading" className="sr-only">
-                Akun Pelanggan
-              </h1>
-              <Button
-                type="button"
-                onClick={() => void navigate('/login')}
-                className="v4-primary max-w-xs"
-              >
-                Masuk
-              </Button>
-            </section>
-          ) : (
-            <section aria-labelledby="akun-heading" className="space-y-4">
-              <div className="v4-card flex items-center justify-between gap-4 p-5">
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#0B7A3E] text-lg font-extrabold text-white">
-                    {getInitials(customerUser.nama)}
-                  </div>
-                  <div className="min-w-0">
-                    <h1 id="akun-heading" className="truncate text-lg font-extrabold">
-                      {customerUser.nama}
-                    </h1>
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[#0B7A3E]">
-                      <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
-                      Akun Pelanggan SIRAM
-                    </p>
-                  </div>
-                </div>
-                <Button type="button" variant="outline" size="sm" onClick={openLoginModal}>
-                  Ubah Profil
-                </Button>
-              </div>
-
-              <div className="v4-card divide-y divide-[#E4DCCF]">
-                <div className="flex items-center gap-3 p-4">
-                  <UserRoundIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs text-[#6F675C]">Nama Lengkap</p>
-                    <p className="truncate text-sm font-semibold">{customerUser.nama}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 p-4">
-                  <MailIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs text-[#6F675C]">Email</p>
-                    <p className="truncate text-sm font-semibold">{customerUser.email}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 p-4">
-                  <PhoneIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs text-[#6F675C]">Nomor Telepon</p>
-                    <p className="truncate text-sm font-semibold tabular-nums">
-                      {customerUser.telepon || 'Belum diisi'}
-                    </p>
-                  </div>
-                </div>
-                {customerUser.kota ? (
-                  <div className="flex items-center gap-3 p-4">
-                    <MapPinIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs text-[#6F675C]">Kota / Domisili</p>
-                      <p className="truncate text-sm font-semibold">{customerUser.kota}</p>
+              </section>
+            ) : (
+              <section aria-labelledby="akun-heading" className="space-y-4">
+                <div className="v4-card flex items-center justify-between gap-4 p-5">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#0B7A3E] text-lg font-extrabold text-white">
+                      {getInitials(customerUser.nama)}
                     </div>
-                  </div>
-                ) : null}
-                <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <MapPinIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
                     <div className="min-w-0">
-                      <p className="text-xs text-[#6F675C]">Lokasi Pencarian</p>
-                      <p className="truncate text-sm font-medium">{locationLabel}</p>
+                      <h1 id="akun-heading" className="truncate text-lg font-extrabold">
+                        {customerUser.nama}
+                      </h1>
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[#0B7A3E]">
+                        <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
+                        Akun Pelanggan SIRAM
+                      </p>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleUseMyLocation}
-                    disabled={locating}
-                  >
-                    <LocateFixedIcon className="mr-1.5 size-3.5" aria-hidden="true" />
-                    {locating ? 'Mendeteksi...' : 'Perbarui'}
+                  <Button type="button" variant="outline" size="sm" onClick={openLoginModal}>
+                    Ubah Profil
                   </Button>
                 </div>
-              </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleCustomerLogout}
-                className="text-destructive hover:text-destructive min-h-11 w-full gap-2 rounded-2xl"
-              >
-                <LogOutIcon className="size-4" aria-hidden="true" />
-                Keluar
-              </Button>
-            </section>
-          )
-        ) : null}
+                <div className="v4-card divide-y divide-[#E4DCCF]">
+                  <div className="flex items-center gap-3 p-4">
+                    <UserRoundIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-[#6F675C]">Nama Lengkap</p>
+                      <p className="truncate text-sm font-semibold">{customerUser.nama}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-4">
+                    <MailIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-[#6F675C]">Email</p>
+                      <p className="truncate text-sm font-semibold">{customerUser.email}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-4">
+                    <PhoneIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-[#6F675C]">Nomor Telepon</p>
+                      <p className="truncate text-sm font-semibold tabular-nums">
+                        {customerUser.telepon || 'Belum diisi'}
+                      </p>
+                    </div>
+                  </div>
+                  {customerUser.kota ? (
+                    <div className="flex items-center gap-3 p-4">
+                      <MapPinIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-[#6F675C]">Kota / Domisili</p>
+                        <p className="truncate text-sm font-semibold">{customerUser.kota}</p>
+                      </div>
+                    </div>
+                  ) : null}
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <MapPinIcon className="size-4 shrink-0 text-[#6F675C]" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className="text-xs text-[#6F675C]">Lokasi Pencarian</p>
+                        <p className="truncate text-sm font-medium">{locationLabel}</p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleUseMyLocation}
+                      disabled={locating}
+                    >
+                      <LocateFixedIcon className="mr-1.5 size-3.5" aria-hidden="true" />
+                      {locating ? 'Mendeteksi...' : 'Perbarui'}
+                    </Button>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleCustomerLogout}
+                  className="text-destructive hover:text-destructive min-h-11 w-full gap-2 rounded-2xl"
+                >
+                  <LogOutIcon className="size-4" aria-hidden="true" />
+                  Keluar
+                </Button>
+              </section>
+            )
+          ) : null}
+        </div>
       </main>
 
       <Dialog open={isProfileDialogOpen} onOpenChange={handleProfileDialogOpenChange}>

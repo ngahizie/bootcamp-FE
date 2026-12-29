@@ -58,6 +58,15 @@ describe('V4VenueCard', () => {
     server.close()
   })
 
+  it('renders the venue photo in a 16:9 frame', () => {
+    renderCard({ imageUrl: 'https://cdn.example.com/kopi.jpg' })
+
+    const photo = screen.getByRole('presentation', { hidden: true })
+    expect(photo).toHaveAttribute('src', 'https://cdn.example.com/kopi.jpg')
+    expect(photo.className).toMatch(/aspect-video/)
+    expect(photo.className).toMatch(/object-cover/)
+  })
+
   it('shows "Hari ini penuh · slot besok ..." when today is open with 0 slots and tomorrow has slots', async () => {
     const today = getTodayWIB()
     server.use(

@@ -184,10 +184,122 @@
   font-weight: 600;
 }
 
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: page-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .siram-v4 button,
+  .v4-chip,
+  .v4-primary,
+  .siram-v4 a[href] {
+    transition:
+      transform 140ms ease,
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease,
+      opacity 160ms ease;
+  }
+
+  .siram-v4 button:active:not(:disabled),
+  .v4-chip:active:not(:disabled),
+  .v4-primary:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .v4-card,
+  .siram-v4 article {
+    transition:
+      transform 180ms ease,
+      box-shadow 180ms ease,
+      border-color 180ms ease;
+  }
+
+  .v4-card:hover,
+  .siram-v4 article:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgb(27 36 28 / 6%);
+  }
+}
+
+.v4-nav-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border: 1px solid #3d9a62;
+  border-radius: 1rem;
+  background: #1a6b3c;
+  pointer-events: none;
+}
+
+.v4-nav-indicator-ready {
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .siram-landing .lp-reveal {
+    animation: none !important;
+  }
+
+  .v4-nav-indicator-ready {
+    transition: none;
+  }
+
+  .siram-v4 button:active,
+  .v4-chip:active,
+  .v4-card:hover,
+  .siram-v4 article:hover {
+    transform: none;
+  }
+}
+
 .siram-v4 .v4-chip[aria-pressed='true'] {
   background: var(--v4-green-dark);
   border-color: var(--v4-green-dark);
   color: #fffcf7;
+}
+
+.siram-v4 .v4-location-chip {
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.siram-v4 .v4-location-chip:hover:not(:disabled) {
+  border-color: var(--v4-green);
+  background: var(--v4-soft);
+  color: var(--v4-green-dark);
+  box-shadow: 0 0 0 3px rgb(11 122 62 / 12%);
+}
+
+.siram-v4 .v4-location-chip:focus-visible {
+  outline: 2px solid var(--v4-green);
+  outline-offset: 2px;
+}
+
+.siram-v4 .v4-location-chip:disabled {
+  cursor: progress;
+  opacity: 0.72;
 }
 
 .siram-v4 .v4-slot {
@@ -222,6 +334,149 @@
   background: var(--v4-card);
   padding: 0 1rem;
   color: var(--v4-ink);
+}
+
+.ticket-print-slip {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 92mm;
+  margin: 0 auto;
+  border: 1.5px dashed #1b241c;
+  padding: 14px 16px 16px;
+  color: #1b241c;
+  background: #fff;
+}
+
+.ticket-print-slip__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #1b241c;
+}
+
+.ticket-print-slip__brand {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.ticket-print-slip__kicker,
+.ticket-print-slip__status,
+.ticket-print-slip__address,
+.ticket-print-slip__details dt,
+.ticket-print-slip__code p,
+.ticket-print-slip__queue p,
+.ticket-print-slip__note {
+  font-size: 11px;
+}
+
+.ticket-print-slip__kicker,
+.ticket-print-slip__address,
+.ticket-print-slip__note {
+  color: #4b453c;
+}
+
+.ticket-print-slip__status {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ticket-print-slip__business {
+  margin-top: 12px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.ticket-print-slip__queue {
+  margin-top: 12px;
+  padding: 10px 0;
+  border-top: 1px dashed #1b241c;
+  border-bottom: 1px dashed #1b241c;
+  text-align: center;
+}
+
+.ticket-print-slip__queue strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 42px;
+  line-height: 1;
+  font-weight: 800;
+}
+
+.ticket-print-slip__code {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ticket-print-slip__code strong {
+  display: block;
+  margin-top: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+
+.ticket-print-slip__details {
+  margin-top: 12px;
+}
+
+.ticket-print-slip__details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid #e4dccf;
+}
+
+.ticket-print-slip__details dd {
+  text-align: right;
+  font-weight: 700;
+}
+
+.ticket-print-slip__note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #1b241c;
+  text-align: center;
+}
+
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  html,
+  body,
+  .siram-v4 {
+    background: #fff !important;
+  }
+
+  .ticket-print-page {
+    padding: 12mm;
+  }
+
+  .ticket-print-slip {
+    break-inside: avoid;
+  }
+
+  .page-enter,
+  .v4-card,
+  .siram-v4 article,
+  button,
+  .v4-chip {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .v4-nav-indicator {
+    transition: none !important;
+  }
 }
 
 /* Landing page tokens, native details accordion, and progressive scroll reveal */

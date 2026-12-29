@@ -55,9 +55,9 @@ describe('TicketPage (/ticket/:kode)', () => {
 
     expect(await screen.findByTestId('ticket-code')).toHaveTextContent('#INV-DEM237')
     expect(screen.getAllByText('Kopi Teduh Roastery & Kitchen').length).toBeGreaterThan(0)
-    expect(screen.getByText('Menunggu')).toBeInTheDocument()
-    expect(screen.getByText('Pelanggan Demo')).toBeInTheDocument()
-    expect(screen.getByText('Reservasi Meja 2 Orang')).toBeInTheDocument()
+    expect(screen.getAllByText('Menunggu').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Pelanggan Demo').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Reservasi Meja 2 Orang').length).toBeGreaterThan(0)
   })
 
   it('menampilkan detail tiket status aktif, estimasi antrean, dan hanya nomor WA tersamar', async () => {
@@ -65,14 +65,19 @@ describe('TicketPage (/ticket/:kode)', () => {
     renderTicketPage('INV-P6Q7R8')
 
     expect(await screen.findByTestId('ticket-code')).toHaveTextContent('#INV-P6Q7R8')
+    expect(screen.getByTestId('ticket-print-slip')).toHaveClass('hidden')
+    expect(screen.getByTestId('ticket-print-slip')).toHaveTextContent('#INV-P6Q7R8')
+    expect(screen.getByTestId('ticket-print-slip')).toHaveTextContent(
+      'Tunjukkan kode booking ini ke petugas saat tiba di lokasi.',
+    )
     expect(screen.getAllByText('Pangkas Rapi Studio').length).toBeGreaterThan(0)
-    expect(screen.getByText('Menunggu')).toBeInTheDocument()
+    expect(screen.getAllByText('Menunggu').length).toBeGreaterThan(0)
     expect(screen.getByTestId('queue-estimate')).toHaveTextContent(/Antrean ke-\d+/)
-    expect(screen.getByText('Deni Kurniawan')).toBeInTheDocument()
-    expect(screen.getByText('Paket Lengkap (Potong + Cuci + Jenggot)')).toBeInTheDocument()
-    expect(screen.getByText(/13:30 – 14:30 WIB/)).toBeInTheDocument()
+    expect(screen.getAllByText('Deni Kurniawan').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Paket Lengkap (Potong + Cuci + Jenggot)').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/13:30 – 14:30 WIB/).length).toBeGreaterThan(0)
     expect(screen.getByText('Rp 70.000')).toBeInTheDocument()
-    expect(screen.getByText('Sekalian rapikan kumis')).toBeInTheDocument()
+    expect(screen.getAllByText('Sekalian rapikan kumis').length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: /buka di google maps/i })).toHaveAttribute(
       'href',
       expect.stringMatching(/^https:\/\//),
@@ -93,7 +98,7 @@ describe('TicketPage (/ticket/:kode)', () => {
     renderTicketPage('INV-A2B3C4')
 
     expect(await screen.findByTestId('ticket-code')).toHaveTextContent('#INV-A2B3C4')
-    expect(screen.getByText('Selesai')).toBeInTheDocument()
+    expect(screen.getAllByText('Selesai').length).toBeGreaterThan(0)
     expect(screen.queryByTestId('queue-estimate')).not.toBeInTheDocument()
     expect(screen.getByText(/pembaruan otomatis dihentikan/i)).toBeInTheDocument()
     expect(document.body.textContent).not.toContain('6281223344551')
@@ -166,13 +171,15 @@ describe('TicketPage (/ticket/:kode)', () => {
     })
 
     renderTicketPage('INV-P6Q7R8')
-    expect(await screen.findByText('Menunggu')).toBeInTheDocument()
+    expect((await screen.findAllByText('Menunggu')).length).toBeGreaterThan(0)
 
     // Uji tombol salin kode & salin link
-    await user.click(screen.getByRole('button', { name: /salin kode/i }))
+    await user.click(screen.getByRole('button', { name: /^salin$/i }))
+    await user.click(await screen.findByRole('menuitem', { name: /salin kode/i }))
     expect(writeText).toHaveBeenCalledWith('INV-P6Q7R8')
 
-    await user.click(screen.getByRole('button', { name: /salin link/i }))
+    await user.click(screen.getByRole('button', { name: /salin|tersalin/i }))
+    await user.click(await screen.findByRole('menuitem', { name: /salin link/i }))
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/ticket/INV-P6Q7R8'))
 
     // Simulasikan admin mengubah status menjadi sedang_dilayani
@@ -185,7 +192,7 @@ describe('TicketPage (/ticket/:kode)', () => {
     await user.click(screen.getByRole('button', { name: /perbarui status tiket/i }))
 
     await waitFor(() => {
-      expect(screen.getByText('Sedang Dilayani')).toBeInTheDocument()
+      expect(screen.getAllByText('Sedang Dilayani').length).toBeGreaterThan(0)
     })
   })
 
@@ -193,12 +200,16 @@ describe('TicketPage (/ticket/:kode)', () => {
     const db = getDb()
     const target = db.bookings.find((b) => b.kode_booking === 'INV-P6Q7R8')
     expect(target).toBeDefined()
-    target!.expires_at = new Date(Date.now() + 14 * 60_000).toISOString()
+    const expiresAt = new Date(Date.now() + 14 * 60_000).toISOString()
+    target!.expires_at = expiresAt
     saveDb(db)
 
     renderTicketPage('INV-P6Q7R8')
-    expect(await screen.findByTestId('ticket-expiry-countdown')).toBeInTheDocument()
+    const countdown = await screen.findByTestId('ticket-expiry-countdown')
+    expect(countdown).toBeInTheDocument()
     expect(screen.getByText(/Batas konfirmasi \/ check-in/i)).toBeInTheDocument()
+    expect(countdown).toHaveTextContent(/WIB/)
+    expect(countdown.textContent ?? '').not.toMatch(/\b\d{2,}:\d{2}\b(?!\s*WIB)/)
 
     // Simulasikan tiket otomatis dibatalkan setelah 15 menit
     const db2 = getDb()

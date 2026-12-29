@@ -150,12 +150,19 @@ describe('BookingPage', () => {
     expect(verifyJson.data.slots.some((slot) => slot.jam_mulai === chosenSlot)).toBe(false)
   })
 
-  it('prefills service from initialServiceId and starts at step 2', async () => {
+  it('prefills service from initialServiceId and stays on step 1 until the user continues', async () => {
+    const user = userEvent.setup()
     renderBookingPage({
       slug: 'pangkas-rapi-studio',
       initialServiceId: '11111111-aaaa-4111-8111-000000000001',
     })
 
+    expect(await screen.findByText('1. Pilih Layanan')).toBeInTheDocument()
+    expect(screen.queryByText('2. Pilih Tanggal')).not.toBeInTheDocument()
+    const selectedService = screen.getByRole('button', { name: /Potong Rambut Reguler/i })
+    expect(selectedService.className).toMatch(/border-brand-accent/)
+
+    await user.click(selectedService)
     expect(await screen.findByText('2. Pilih Tanggal')).toBeInTheDocument()
   })
 
@@ -167,6 +174,8 @@ describe('BookingPage', () => {
       initialServiceId: '11111111-aaaa-4111-8111-000000000001',
     })
 
+    expect(await screen.findByText('1. Pilih Layanan')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Potong Rambut Reguler/i }))
     expect(await screen.findByText('2. Pilih Tanggal')).toBeInTheDocument()
     await selectOpenDateInCalendar(user, [1])
 
@@ -221,6 +230,8 @@ describe('BookingPage', () => {
       initialServiceId: '11111111-aaaa-4111-8111-000000000001',
     })
 
+    expect(await screen.findByText('1. Pilih Layanan')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Potong Rambut Reguler/i }))
     expect(await screen.findByText('2. Pilih Tanggal')).toBeInTheDocument()
     await selectOpenDateInCalendar(user, [1])
 
@@ -278,6 +289,8 @@ describe('BookingPage', () => {
       initialServiceId: '11111111-aaaa-4111-8111-000000000001',
     })
 
+    expect(await screen.findByText('1. Pilih Layanan')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Potong Rambut Reguler/i }))
     expect(await screen.findByText('2. Pilih Tanggal')).toBeInTheDocument()
     await selectOpenDateInCalendar(user, [1])
 
@@ -367,6 +380,8 @@ describe('BookingPage', () => {
       initialServiceId: '11111111-aaaa-4111-8111-000000000001',
     })
 
+    expect(await screen.findByText('1. Pilih Layanan')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Potong Rambut Reguler/i }))
     expect(await screen.findByText('2. Pilih Tanggal')).toBeInTheDocument()
     await selectOpenDateInCalendar(user, [1])
 
@@ -405,6 +420,8 @@ describe('BookingPage', () => {
       initialServiceId: '11111111-aaaa-4111-8111-000000000001',
     })
 
+    expect(await screen.findByText('1. Pilih Layanan')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Potong Rambut Reguler/i }))
     expect(await screen.findByText('2. Pilih Tanggal')).toBeInTheDocument()
     await selectOpenDateInCalendar(user, [1])
 

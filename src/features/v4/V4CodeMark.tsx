@@ -7,7 +7,7 @@ function hashCode(value: string): number {
   return hash >>> 0
 }
 
-export function V4CodeMark({ value }: { value: string }) {
+export function V4CodeMark({ value, className }: { value: string; className?: string }) {
   const seed = hashCode(value)
   const cells = Array.from({ length: 21 * 21 }, (_, index) => {
     const row = Math.floor(index / 21)
@@ -24,7 +24,7 @@ export function V4CodeMark({ value }: { value: string }) {
   })
 
   return (
-    <svg viewBox="0 0 21 21" className="size-[4.6rem] shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 21 21" className={className ?? 'size-[4.6rem] shrink-0'} aria-hidden="true">
       {cells.map((on, index) =>
         on ? (
           <rect

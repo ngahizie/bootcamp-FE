@@ -67,9 +67,26 @@ export function TicketPage({ kode: propKode }: TicketPageProps) {
   const isTerminal = ticket ? isTerminalStatus(ticket.status) : false
   const secondsAgo = dataUpdatedAt > 0 ? Math.max(0, Math.floor((nowMs - dataUpdatedAt) / 1000)) : 0
 
+  useEffect(() => {
+    const previousTitle = document.title
+    const hidePrintChrome = () => {
+      document.title = '\u00a0'
+    }
+    const restoreTitle = () => {
+      document.title = previousTitle
+    }
+    window.addEventListener('beforeprint', hidePrintChrome)
+    window.addEventListener('afterprint', restoreTitle)
+    return () => {
+      window.removeEventListener('beforeprint', hidePrintChrome)
+      window.removeEventListener('afterprint', restoreTitle)
+      document.title = previousTitle
+    }
+  }, [])
+
   return (
-    <div className="siram-v4 flex min-h-svh flex-col">
-      <header className="mx-auto flex w-full max-w-lg items-center gap-3 px-4 pt-5">
+    <div className="ticket-print-page siram-v4 flex min-h-svh flex-col">
+      <header className="mx-auto flex w-full max-w-lg items-center gap-3 px-4 pt-5 print:hidden">
         <Link
           to="/"
           aria-label="Kembali ke beranda"
@@ -147,16 +164,23 @@ export function TicketPage({ kode: propKode }: TicketPageProps) {
 
             <TicketCard ticket={ticket} />
 
-            <div className="flex flex-col gap-2 print:hidden">
-              <Button asChild variant="outline" className="min-h-11 w-full">
-                <Link to={`/${encodeURIComponent(ticket.business.slug)}/book`}>
-                  Pesan Jadwal Lain
-                </Link>
-              </Button>
-              <Button asChild variant="ghost" className="min-h-11 w-full">
-                <Link to={`/${encodeURIComponent(ticket.business.slug)}`}>Lihat Profil Usaha</Link>
-              </Button>
-            </div>
+            <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm print:hidden">
+              <Link
+                to={`/${encodeURIComponent(ticket.business.slug)}/book`}
+                className="font-semibold text-[#0B7A3E] underline-offset-4 hover:underline"
+              >
+                Pesan jadwal lain
+              </Link>
+              <span aria-hidden="true" className="text-[#6F675C]">
+                ·
+              </span>
+              <Link
+                to={`/${encodeURIComponent(ticket.business.slug)}`}
+                className="font-semibold text-[#0B7A3E] underline-offset-4 hover:underline"
+              >
+                Lihat profil usaha
+              </Link>
+            </p>
           </>
         ) : null}
       </main>

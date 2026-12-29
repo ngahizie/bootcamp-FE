@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { AdminLayout, type AdminNavTab } from '@/components/layout'
 import { LoginPage, RequireAuth, useAuth } from '@/features/auth'
 import {
@@ -39,8 +39,41 @@ const AdminSettingsPage = lazy(() =>
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-svh items-center justify-center p-6 text-center">
+    <div className="page-enter flex min-h-svh items-center justify-center p-6 text-center">
       <p className="text-muted-foreground text-sm">Memuat halaman...</p>
+    </div>
+  )
+}
+
+function AnimatedRoutes() {
+  const location = useLocation()
+
+  return (
+    <div key={location.pathname} className="page-enter">
+      <Routes location={location}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/landing" element={<LandingPage />} />
+        <Route path="/tentang" element={<LandingPage />} />
+        <Route path="/mitra/daftar" element={<PartnerRegisterPage />} />
+        <Route path="/admin/register" element={<PartnerRegisterPage />} />
+        <Route path="/login" element={<CustomerLoginPage />} />
+        <Route path="/register" element={<CustomerRegisterPage />} />
+        <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+        <Route path="/ticket/:kode" element={<TicketRoute />} />
+        <Route path="/tiket/:kode" element={<TicketRoute />} />
+
+        <Route path="/admin/login" element={<LoginPage />} />
+        <Route path="/admin" element={<RequireAuth />}>
+          <Route index element={<AdminDashboardRoute />} />
+          <Route path="services" element={<AdminServicesRoute />} />
+          <Route path="settings" element={<AdminSettingsRoute />} />
+        </Route>
+
+        <Route path="/:slug" element={<BusinessProfileRoute />} />
+        <Route path="/:slug/book" element={<BookingRoute />} />
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
     </div>
   )
 }
@@ -140,30 +173,7 @@ function AdminSettingsRoute() {
 export function AppRoutes() {
   return (
     <Suspense fallback={<RouteFallback />}>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/landing" element={<LandingPage />} />
-        <Route path="/tentang" element={<LandingPage />} />
-        <Route path="/mitra/daftar" element={<PartnerRegisterPage />} />
-        <Route path="/admin/register" element={<PartnerRegisterPage />} />
-        <Route path="/login" element={<CustomerLoginPage />} />
-        <Route path="/register" element={<CustomerRegisterPage />} />
-        <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
-        <Route path="/ticket/:kode" element={<TicketRoute />} />
-        <Route path="/tiket/:kode" element={<TicketRoute />} />
-
-        <Route path="/admin/login" element={<LoginPage />} />
-        <Route path="/admin" element={<RequireAuth />}>
-          <Route index element={<AdminDashboardRoute />} />
-          <Route path="services" element={<AdminServicesRoute />} />
-          <Route path="settings" element={<AdminSettingsRoute />} />
-        </Route>
-
-        <Route path="/:slug" element={<BusinessProfileRoute />} />
-        <Route path="/:slug/book" element={<BookingRoute />} />
-
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <AnimatedRoutes />
     </Suspense>
   )
 }

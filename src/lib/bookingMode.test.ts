@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   AUTO_EXPIRE_REASON_TEXT,
+  formatCheckInDeadline,
   formatCountdownMMSS,
   getCancelReasonLabel,
   getRemainingSecondsUntil,
@@ -32,5 +33,12 @@ describe('bookingMode helpers', () => {
     expect(formatCountdownMMSS(300)).toBe('05:00')
     expect(formatCountdownMMSS(65)).toBe('01:05')
     expect(formatCountdownMMSS(0)).toBe('00:00')
+  })
+
+  it('formats check-in deadline as WIB clock time instead of mm:ss', () => {
+    const now = new Date('2026-12-29T10:00:00.000Z')
+    expect(formatCheckInDeadline('2026-12-29T11:15:00.000Z', now)).toBe('18:15 WIB')
+    expect(formatCheckInDeadline('2026-12-30T03:15:00.000Z', now)).toBe('Besok 10:15 WIB')
+    expect(formatCheckInDeadline('2026-12-31T03:15:00.000Z', now)).toBe('31 Des 10:15 WIB')
   })
 })

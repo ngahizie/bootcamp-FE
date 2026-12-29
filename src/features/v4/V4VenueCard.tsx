@@ -86,7 +86,7 @@ export function V4VenueCard({
           src={imageUrl || FALLBACK_IMAGE}
           alt=""
           loading="lazy"
-          className={cn('h-28 w-full object-cover', isClosed && 'grayscale')}
+          className={cn('aspect-video w-full object-cover', isClosed && 'grayscale')}
         />
       </Link>
       <div className="mt-3 space-y-1">

@@ -104,10 +104,12 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     renderHome()
 
     await screen.findByTestId('umkm-card-pangkas-rapi-studio')
+    expect(screen.getByTestId('venue-list')).toHaveClass('page-enter')
 
     // Filter kategori Klinik
     await user.click(screen.getByRole('button', { name: /^klinik$/i }))
     expect(await screen.findByTestId('umkm-card-klinik-senyum-sehat')).toBeInTheDocument()
+    expect(screen.getByTestId('venue-list')).toHaveClass('page-enter')
     expect(screen.getByTestId('umkm-card-klinik-fisioterapi-prima')).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.queryByTestId('umkm-card-pangkas-rapi-studio')).not.toBeInTheDocument()
@@ -124,12 +126,16 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     // Reset filter lalu uji urutan Rating Tertinggi dan searchbar di tab Tempat
     await user.click(screen.getByRole('button', { name: /reset filter/i }))
     await user.click(screen.getByRole('button', { name: /^tempat$/i }))
+    expect(screen.getByRole('group', { name: /filter tanggal/i })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /urutan daftar/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /reset filter/i })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /rating tertinggi/i }))
 
     const searchInput = screen.getByRole('searchbox', { name: /cari umkm/i })
     await user.type(searchInput, 'salon')
 
     expect(await screen.findByTestId('umkm-card-salon-cantik-ayu')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /reset filter/i })).not.toBeInTheDocument()
     await waitFor(() => {
       expect(screen.queryByTestId('umkm-card-pangkas-rapi-studio')).not.toBeInTheDocument()
     })
@@ -198,8 +204,11 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     const user = userEvent.setup()
     renderHome()
 
+    expect(screen.getByTestId('v4-nav-indicator')).toBeInTheDocument()
+
     // Sebelum login, tab Tiket menampilkan tombol Masuk
     await user.click(screen.getByRole('button', { name: /^tiket$/i }))
+    expect(screen.getByRole('button', { name: /^tiket$/i })).toHaveAttribute('aria-current', 'page')
     const mainArea = screen.getByRole('main')
     expect(within(mainArea).getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
     expect(screen.queryByText(/belum ada aktivitas reservasi/i)).not.toBeInTheDocument()
@@ -225,7 +234,10 @@ describe('HomePage (Dashboard Pembeli + API Publik)', () => {
     )
     renderHome()
 
-    expect(screen.getByRole('button', { name: 'Budi Santoso' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Budi Santoso' })).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /bandung|sekitar anda|mencari/i }),
+    ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^akun$/i }))
     expect(screen.getByRole('heading', { name: /budi santoso/i })).toBeInTheDocument()
     expect(screen.getByText('budi@example.com')).toBeInTheDocument()

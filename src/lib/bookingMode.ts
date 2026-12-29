@@ -1,4 +1,5 @@
 import type { BookingMode, CancelReason } from '@/api/types'
+import { addDaysToYmd, getNowTimeWIB, getTodayWIB, TIMEZONE_WIB } from '@/lib/time'
 
 export const AUTO_EXPIRE_MS = 15 * 60_000
 
@@ -49,4 +50,33 @@ export function formatCountdownMMSS(totalSeconds: number): string {
   const minutes = Math.floor(safe / 60)
   const seconds = safe % 60
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
+const checkInDeadlineDateFormatter = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: TIMEZONE_WIB,
+})
+
+/**
+ * Menampilkan batas check-in sebagai jam WIB, bukan hitungan menit:detik.
+ * Contoh: `"18:15 WIB"`, `"Besok 10:15 WIB"`, `"30 Des 10:15 WIB"`.
+ */
+export function formatCheckInDeadline(expiresAt: string, now: Date = new Date()): string {
+  const expires = new Date(expiresAt)
+  if (Number.isNaN(expires.getTime())) {
+    return ''
+  }
+
+  const deadlineDate = getTodayWIB(expires)
+  const deadlineTime = getNowTimeWIB(expires)
+  const today = getTodayWIB(now)
+
+  if (deadlineDate === today) {
+    return `${deadlineTime} WIB`
+  }
+  if (deadlineDate === addDaysToYmd(today, 1)) {
+    return `Besok ${deadlineTime} WIB`
+  }
+  return `${checkInDeadlineDateFormatter.format(expires)} ${deadlineTime} WIB`
 }
