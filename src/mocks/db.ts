@@ -111,6 +111,7 @@ function pickNonHolidayOffset(
 
 export function createSeedDatabase(now: Date = new Date()): MockDatabase {
   const today = getNowWib(now).date
+  const yesterday = addDays(today, -1)
   const tomorrow = pickNonHolidayOffset(today, [1], 1)
   const barberSpecialHoliday = pickNonHolidayOffset(today, [1], 5)
   const salonSpecialHoliday = pickNonHolidayOffset(today, [0], 7)
@@ -615,6 +616,40 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       created_at: seededAt,
       updated_at: seededAt,
     },
+    {
+      id: '33333333-3333-4333-8333-000000000236',
+      business_id: BIZ_CLINIC_DENTAL_ID,
+      service_id: '33333333-cccc-4333-8333-000000000001',
+      kode_booking: 'INV-DEM236',
+      nama_pelanggan: 'Pelanggan Google Demo',
+      no_wa: '6281200000011',
+      catatan: null,
+      tanggal: yesterday,
+      jam_mulai: '09:00',
+      jam_selesai: '09:30',
+      status: 'selesai',
+      sumber: 'online',
+      created_at: seededAt,
+      updated_at: seededAt,
+    },
+    {
+      id: '34444444-4444-4444-8444-000000000237',
+      business_id: BIZ_CAFE_ID,
+      service_id: '44444444-dddd-4444-8444-000000000001',
+      kode_booking: 'INV-DEM237',
+      nama_pelanggan: 'Pelanggan Demo',
+      no_wa: '6281200000010',
+      catatan: null,
+      tanggal: tomorrow,
+      jam_mulai: '19:00',
+      jam_selesai: '20:00',
+      status: 'menunggu',
+      sumber: 'online',
+      booking_mode: 'table_capacity',
+      jumlah_tamu: 2,
+      created_at: seededAt,
+      updated_at: seededAt,
+    },
   ]
 
   const users: MockUser[] = [
@@ -687,15 +722,24 @@ function mergeMissingSeeds(stored: MockDatabase): MockDatabase {
   const missingUsers = seed.users.filter(
     (u) => !userIds.has(u.id) && !userEmails.has(u.email.toLowerCase()),
   )
+  const bookingCodes = new Set(stored.bookings.map((booking) => booking.kode_booking.toUpperCase()))
+  const missingBookings = seed.bookings.filter(
+    (booking) => !bookingCodes.has(booking.kode_booking.toUpperCase()),
+  )
 
-  if (missingBusinesses.length === 0 && missingServices.length === 0 && missingUsers.length === 0) {
+  if (
+    missingBusinesses.length === 0 &&
+    missingServices.length === 0 &&
+    missingUsers.length === 0 &&
+    missingBookings.length === 0
+  ) {
     return stored
   }
 
   return {
     businesses: [...stored.businesses, ...missingBusinesses],
     services: [...stored.services, ...missingServices],
-    bookings: stored.bookings,
+    bookings: [...stored.bookings, ...missingBookings],
     users: [...stored.users, ...missingUsers],
     session: stored.session,
   }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowRightIcon, ChevronDownIcon } from 'lucide-react'
 import { BrandLogo } from '@/components/shared'
+import { PRIMARY_DEMO_TICKET_PATH } from '@/lib/demoTickets'
 import { InteractiveBookingStage } from '@/features/landing/InteractiveBookingStage'
 import {
   BarberIllustration,
@@ -436,7 +437,7 @@ export function LandingPage() {
               Direktori UMKM
             </Link>
             <Link
-              to="/ticket/INV-P6Q7R8"
+              to={PRIMARY_DEMO_TICKET_PATH}
               className="text-sm font-medium text-[var(--lp-muted)] transition-colors duration-150 hover:text-[var(--lp-ink)]"
             >
               Cek Tiket

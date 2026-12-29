@@ -159,9 +159,9 @@ describe('AdminDashboardPage (/admin)', () => {
 
     expect(await screen.findByText('Budi Santoso')).toBeInTheDocument()
 
-    // Pindah ke tanggal 2026-12-30 yang tidak punya booking di seed
+    // Pindah ke tanggal masa depan yang tidak punya booking di seed
     const dateInput = screen.getByLabelText(/pilih tanggal antrean/i)
-    fireEvent.change(dateInput, { target: { value: '2026-12-30' } })
+    fireEvent.change(dateInput, { target: { value: '2099-01-15' } })
 
     expect(await screen.findByText('Belum ada antrean')).toBeInTheDocument()
     expect(screen.getByTestId('summary-total')).toHaveTextContent('0')

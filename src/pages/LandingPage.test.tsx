@@ -26,6 +26,10 @@ describe('LandingPage', () => {
       'href',
       '/admin/login',
     )
+    expect(within(footer).getByRole('link', { name: /cek tiket/i })).toHaveAttribute(
+      'href',
+      '/ticket/INV-DEM237',
+    )
   })
 
   it('switches interactive booking preview between time slot and table capacity modes', async () => {

@@ -26,7 +26,7 @@ pnpm dev                # http://localhost:5173
 
 - **Profil Usaha Publik:** `/pangkas-rapi-studio`
 - **Booking Online:** `/pangkas-rapi-studio/book`
-- **Cek Tiket Publik:** `/ticket/INV-P6Q7R8`
+- **Cek Tiket Publik:** `/ticket/INV-DEM237` (kode seed BE; mock juga menyediakan kode ini)
 - **Login Admin (Fashion/Style):** `/admin/login` (`owner@pangkasrapi.test` / `demo12345`)
 - **Login Admin (Health):** `/admin/login` (`owner@senyumsehat.test` & `owner@fisioprima.test` / `demo12345`)
 
