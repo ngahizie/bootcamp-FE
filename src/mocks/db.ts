@@ -111,6 +111,7 @@ function pickNonHolidayOffset(
 
 export function createSeedDatabase(now: Date = new Date()): MockDatabase {
   const today = getNowWib(now).date
+  const yesterday = addDays(today, -1)
   const tomorrow = pickNonHolidayOffset(today, [1], 1)
   const barberSpecialHoliday = pickNonHolidayOffset(today, [1], 5)
   const salonSpecialHoliday = pickNonHolidayOffset(today, [0], 7)
@@ -616,14 +617,14 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       updated_at: seededAt,
     },
     {
-      id: '31111111-1111-4111-8111-000000000236',
-      business_id: BIZ_BARBER_ID,
-      service_id: SRV_BARBER_REGULER,
+      id: '33333333-3333-4333-8333-000000000236',
+      business_id: BIZ_CLINIC_DENTAL_ID,
+      service_id: '33333333-cccc-4333-8333-000000000001',
       kode_booking: 'INV-DEM236',
       nama_pelanggan: 'Pelanggan Google Demo',
       no_wa: '6281200000011',
       catatan: null,
-      tanggal: today,
+      tanggal: yesterday,
       jam_mulai: '09:00',
       jam_selesai: '09:30',
       status: 'selesai',
