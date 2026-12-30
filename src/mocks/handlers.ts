@@ -1663,15 +1663,13 @@ export const handlers = [
     accounts.push(newCustomer)
     saveMockCustomers(accounts)
 
-    const profile = {
-      id: newCustomer.id,
-      nama: newCustomer.nama,
-      email: newCustomer.email,
-      telepon: newCustomer.telepon,
-      provider: newCustomer.provider,
-    }
-    saveMockCustomerSession(profile)
-    return ok({ customer: profile }, 201)
+    return ok(
+      {
+        message:
+          'Pendaftaran diterima. Silakan masuk dengan email atau nomor telepon dan password yang Anda daftarkan.',
+      },
+      201,
+    )
   }),
 
   http.post('*/api/v1/public/customers/login', async ({ request }) => {

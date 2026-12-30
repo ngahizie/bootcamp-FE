@@ -75,7 +75,7 @@ export interface CustomerAuthContextValue {
   customer: CustomerProfile | null
   isLoading: boolean
   login: (payload: CustomerLoginRequest) => Promise<CustomerProfile>
-  register: (payload: CustomerRegisterRequest) => Promise<CustomerProfile>
+  register: (payload: CustomerRegisterRequest) => Promise<string>
   loginWithGoogle: (code: string) => Promise<CustomerProfile>
   updateProfile: (payload: CustomerUpdateProfileRequest) => Promise<CustomerProfile>
   logout: () => Promise<void>
@@ -142,10 +142,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true)
     try {
       const res = await registerCustomer(payload)
-      sessionVersionRef.current += 1
-      setCustomer(res.customer)
-      saveCustomerSession(res.customer)
-      return res.customer
+      return res.message || 'Pendaftaran berhasil. Silakan masuk dengan akun yang Anda daftarkan.'
     } finally {
       setIsLoading(false)
     }

@@ -185,13 +185,8 @@ describe('Isolasi sesi pelanggan & admin (#51)', () => {
       }),
     )
     vi.spyOn(api, 'registerCustomer').mockResolvedValue({
-      customer: {
-        id: 'cust-2',
-        nama: 'Siti Aminah',
-        email: 'siti@example.com',
-        telepon: '081222333444',
-        provider: 'local',
-      },
+      message:
+        'Pendaftaran diterima. Silakan masuk dengan email atau nomor telepon dan password yang Anda daftarkan.',
     })
 
     const { queryClient } = renderWithBothAuthProviders(['/register'])

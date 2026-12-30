@@ -39,6 +39,10 @@ export interface CustomerAuthResponse {
   customer: CustomerProfile
 }
 
+export interface CustomerRegisterResponse {
+  message: string
+}
+
 export interface CustomerLogoutResponse {
   message: string
 }
@@ -50,8 +54,10 @@ export function loginCustomer(payload: CustomerLoginRequest): Promise<CustomerAu
   })
 }
 
-export function registerCustomer(payload: CustomerRegisterRequest): Promise<CustomerAuthResponse> {
-  return apiRequest<CustomerAuthResponse>('/public/customers/register', {
+export function registerCustomer(
+  payload: CustomerRegisterRequest,
+): Promise<CustomerRegisterResponse> {
+  return apiRequest<CustomerRegisterResponse>('/public/customers/register', {
     method: 'POST',
     body: payload,
   })
