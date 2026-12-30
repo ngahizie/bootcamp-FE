@@ -1,10 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   CheckIcon,
-  ClockIcon,
   CopyIcon,
   ExternalLinkIcon,
-  ImagePlusIcon,
   PlusIcon,
   Trash2Icon,
   UploadIcon,
@@ -15,7 +13,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { getFriendlyErrorMessage } from '@/api'
 import { AdminLayout, type AdminNavTab } from '@/components/layout'
-import { ErrorState, LoadingSkeleton, PageHeader } from '@/components/shared'
+import { ErrorState, LoadingSkeleton } from '@/components/shared'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -48,6 +46,16 @@ function getPublicUrl(slug: string): string {
     return path
   }
   return `${window.location.origin}${path}`
+}
+
+function formatRoutineHolidaySummary(weekdays: number[]): string {
+  if (weekdays.length === 0) {
+    return 'Buka setiap hari'
+  }
+  const labels = WEEKDAY_OPTIONS.filter((opt) => weekdays.includes(opt.value)).map(
+    (opt) => opt.label,
+  )
+  return labels.length > 0 ? `Libur ${labels.join(', ')}` : 'Buka setiap hari'
 }
 
 export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPageProps) {
@@ -97,6 +105,11 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
     }
   }, [business, reset])
 
+  const watchedNama = useWatch({ control, name: 'nama_usaha' }) ?? ''
+  const watchedAlamat = useWatch({ control, name: 'alamat' }) ?? ''
+  const watchedJamBuka = useWatch({ control, name: 'jam_buka' }) ?? '09:00'
+  const watchedJamTutup = useWatch({ control, name: 'jam_tutup' }) ?? '20:00'
+  const routineHolidays = useWatch({ control, name: 'hari_libur_rutin' }) ?? []
   const specialHolidays = useWatch({ control, name: 'tanggal_libur_khusus' }) ?? []
   const fotoUtama = useWatch({ control, name: 'foto_utama' }) ?? ''
   const galeriFoto = useWatch({ control, name: 'galeri_foto' }) ?? []
@@ -262,16 +275,24 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
     }
   }
 
+  const summaryName = watchedNama.trim() || business?.nama_usaha || ''
+  const summaryAddress = watchedAlamat.trim() || business?.alamat || ''
+  const summarySchedule = `${watchedJamBuka || '09:00'}–${watchedJamTutup || '20:00'} · ${formatRoutineHolidaySummary(routineHolidays)}`
+
   return (
     <AdminLayout
       businessName={business?.nama_usaha ?? 'Dashboard Admin'}
-      title="Pengaturan Usaha"
       activeTab="pengaturan"
       onNavigate={onNavigate ?? (() => {})}
       onLogout={onLogout ?? (() => {})}
     >
-      <div className="space-y-5">
-        <PageHeader title="Pengaturan Usaha" />
+      <div className="siram-v4 space-y-5">
+        <div className="space-y-1">
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[#1B241C] sm:text-3xl">
+            Pengaturan
+          </h1>
+          <p className="text-sm text-[#6F675C]">Yang tampil ke pengunjung.</p>
+        </div>
 
         {isPending ? (
           <LoadingSkeleton variant="page" count={3} label="Memuat pengaturan usaha..." />
@@ -284,41 +305,48 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
             }}
           />
         ) : business ? (
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-            {/* Link Publik */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Link Halaman Booking Publik</CardTitle>
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+            {/* 1. Link Halaman Booking */}
+            <Card className="gap-3 rounded-[20px] border border-[#E4DCCF] bg-[#FFFCF7] py-5 shadow-none">
+              <CardHeader className="px-5 pb-0">
+                <CardTitle className="text-base font-bold text-[#1B241C]">
+                  Link halaman booking
+                </CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <CardContent className="space-y-3 px-5">
                 <Input
                   readOnly
                   aria-label="Link halaman publik"
                   value={getPublicUrl(business.slug)}
-                  className="bg-muted/50 min-h-11 font-mono text-xs"
+                  className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#F3EFE6]/60 font-mono text-xs text-[#6F675C]"
                 />
-                <div className="flex shrink-0 gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => {
                       void handleCopyPublicLink()
                     }}
-                    className="min-h-11 gap-1.5"
+                    className="min-h-11 justify-center gap-1.5 rounded-full border-[#E4DCCF] bg-[#FFFCF7] px-5 text-center text-sm font-semibold text-[#1B241C] hover:bg-[#F3EFE6]"
                   >
                     {copiedLink ? (
                       <>
-                        <CheckIcon className="size-4" aria-hidden="true" />
+                        <CheckIcon className="size-4 text-[#0B7A3E]" aria-hidden="true" />
                         Tersalin
                       </>
                     ) : (
                       <>
                         <CopyIcon className="size-4" aria-hidden="true" />
-                        Salin Link
+                        Salin link
                       </>
                     )}
                   </Button>
-                  <Button asChild type="button" variant="ghost" className="min-h-11 gap-1.5">
+                  <Button
+                    asChild
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 justify-center gap-1.5 rounded-full border-[#E4DCCF] bg-[#FFFCF7] px-5 text-center text-sm font-semibold text-[#1B241C] hover:bg-[#F3EFE6]"
+                  >
                     <a href={`/${business.slug}`} target="_blank" rel="noopener noreferrer">
                       <ExternalLinkIcon className="size-4" aria-hidden="true" />
                       Buka
@@ -328,411 +356,579 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
               </CardContent>
             </Card>
 
-            {/* Foto Tempat & Galeri */}
-            <Card className="rounded-2xl">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ImagePlusIcon className="text-brand-accent size-5" aria-hidden="true" />
-                  Foto Tempat &amp; Galeri
-                </CardTitle>
+            {/* 2. Foto Tempat */}
+            <Card className="gap-4 rounded-[20px] border border-[#E4DCCF] bg-[#FFFCF7] py-5 shadow-none">
+              <CardHeader className="px-5 pb-0">
+                <CardTitle className="text-base font-bold text-[#1B241C]">Foto tempat</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Foto Utama */}
-                <div className="space-y-2">
-                  <Label htmlFor="foto_utama">Foto Utama</Label>
+              <CardContent className="space-y-4 px-5">
+                {/* Preview foto ringkas */}
+                <div className="flex flex-wrap items-center gap-3">
                   {fotoUtama ? (
-                    <div className="border-border relative h-44 w-full overflow-hidden rounded-2xl border sm:h-52">
+                    <div className="relative h-24 w-32 overflow-hidden rounded-2xl border border-[#E4DCCF]">
                       <img
                         src={fotoUtama}
                         alt="Preview foto utama usaha"
                         className="size-full object-cover"
                       />
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
-                        variant="destructive"
                         onClick={() => setValue('foto_utama', '', { shouldDirty: true })}
-                        className="absolute top-3 right-3 gap-1 rounded-full"
+                        aria-label="Hapus foto utama"
+                        className="bg-background/90 text-destructive hover:bg-destructive absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full shadow-xs transition-colors hover:text-white"
                       >
                         <Trash2Icon className="size-3.5" aria-hidden="true" />
-                        Hapus
-                      </Button>
+                      </button>
                     </div>
-                  ) : null}
-
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input
-                      id="foto_utama"
-                      type="text"
-                      placeholder="URL foto utama"
-                      className="min-h-11 flex-1"
-                      {...register('foto_utama')}
-                    />
-                    {errors.foto_utama ? (
-                      <p className="text-destructive text-xs">{errors.foto_utama.message}</p>
-                    ) : null}
-                    <label className="border-input bg-background hover:bg-muted inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-4 text-sm font-medium transition-colors">
-                      <UploadIcon className="size-4" aria-hidden="true" />
-                      <span>Upload Foto</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        aria-label="Upload foto utama"
-                        onChange={handleUploadCoverPhoto}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                {/* Galeri Tambahan */}
-                <div className="border-border space-y-2.5 border-t pt-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="galeri_url_baru">Galeri Foto ({galeriFoto.length}/6)</Label>
-                    <label className="text-brand-accent inline-flex cursor-pointer items-center gap-1 text-xs font-semibold hover:underline">
-                      <UploadIcon className="size-3.5" aria-hidden="true" />
-                      <span>Upload Galeri</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        aria-label="Upload foto galeri"
-                        onChange={handleUploadGalleryPhoto}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input
-                      id="galeri_url_baru"
-                      type="url"
-                      placeholder="URL foto tambahan"
-                      value={galleryUrlInput}
-                      onChange={(event) => setGalleryUrlInput(event.target.value)}
-                      className="min-h-11 flex-1"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleAddGalleryUrl}
-                      className="min-h-11 gap-1.5"
-                    >
-                      <PlusIcon className="size-4" aria-hidden="true" />
-                      Tambah Foto
-                    </Button>
-                  </div>
-                  {errors.galeri_foto ? (
-                    <p className="text-destructive text-xs">
-                      {errors.galeri_foto.message ?? 'URL galeri foto tidak valid'}
-                    </p>
-                  ) : null}
+                  ) : (
+                    <div aria-hidden="true" className="h-24 w-32 rounded-2xl bg-[#DCD6C8]" />
+                  )}
 
                   {galeriFoto.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
-                      {galeriFoto.map((photoUrl, idx) => (
-                        <div
-                          key={`${photoUrl.slice(0, 32)}-${idx}`}
-                          className="border-border relative aspect-video overflow-hidden rounded-xl border"
+                    galeriFoto.map((photoUrl, idx) => (
+                      <div
+                        key={`${photoUrl.slice(0, 32)}-${idx}`}
+                        className="relative h-24 w-32 overflow-hidden rounded-2xl border border-[#E4DCCF]"
+                      >
+                        <img
+                          src={photoUrl}
+                          alt={`Galeri foto ${idx + 1}`}
+                          className="size-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Hapus foto galeri ${idx + 1}`}
+                          onClick={() => handleRemoveGalleryPhoto(idx)}
+                          className="bg-background/90 text-destructive hover:bg-destructive absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full shadow-xs transition-colors hover:text-white"
                         >
-                          <img
-                            src={photoUrl}
-                            alt={`Galeri foto ${idx + 1}`}
-                            className="size-full object-cover"
-                          />
-                          <button
-                            type="button"
-                            aria-label={`Hapus foto galeri ${idx + 1}`}
-                            onClick={() => handleRemoveGalleryPhoto(idx)}
-                            className="bg-background/90 text-destructive hover:bg-destructive absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full shadow-xs transition-colors hover:text-white"
-                          >
-                            <XIcon className="size-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      ))}
+                          <XIcon className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <div aria-hidden="true" className="h-24 w-32 rounded-2xl bg-[#DCD6C8]" />
+                  )}
+
+                  <label className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-center text-sm font-semibold text-[#0B7A3E] focus-within:ring-2 focus-within:ring-[#0B7A3E] hover:underline">
+                    <span>Tambah foto</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      aria-label="Upload foto galeri"
+                      onChange={handleUploadGalleryPhoto}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {/* Kontrol URL & upload foto utama + galeri */}
+                <div className="space-y-3 border-t border-[#E4DCCF] pt-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="foto_utama" className="text-[#1B241C]">
+                      Foto Utama
+                    </Label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        id="foto_utama"
+                        type="url"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        placeholder="URL foto utama"
+                        aria-invalid={Boolean(errors.foto_utama)}
+                        aria-describedby={errors.foto_utama ? 'foto-utama-error' : undefined}
+                        className="min-h-11 flex-1 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                        {...register('foto_utama')}
+                      />
+                      <label className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#E4DCCF] bg-[#FFFCF7] px-4 text-center text-sm font-semibold text-[#1B241C] transition-colors hover:bg-[#F3EFE6]">
+                        <UploadIcon className="size-4" aria-hidden="true" />
+                        <span>Upload Foto</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          aria-label="Upload foto utama"
+                          onChange={handleUploadCoverPhoto}
+                          className="sr-only"
+                        />
+                      </label>
                     </div>
-                  ) : null}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Profil Usaha */}
-            <Card className="rounded-2xl">
-              <CardHeader>
-                <CardTitle>Profil Usaha</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="nama_usaha">Nama Usaha</Label>
-                  <Input
-                    id="nama_usaha"
-                    aria-invalid={Boolean(errors.nama_usaha)}
-                    className="min-h-11"
-                    {...register('nama_usaha')}
-                  />
-                  {errors.nama_usaha ? (
-                    <p className="text-destructive text-xs">{errors.nama_usaha.message}</p>
-                  ) : null}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="deskripsi">Deskripsi</Label>
-                  <Textarea
-                    id="deskripsi"
-                    rows={3}
-                    aria-invalid={Boolean(errors.deskripsi)}
-                    placeholder="Deskripsi singkat usaha"
-                    {...register('deskripsi')}
-                  />
-                  {errors.deskripsi ? (
-                    <p className="text-destructive text-xs">{errors.deskripsi.message}</p>
-                  ) : null}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="alamat">Alamat</Label>
-                  <Textarea
-                    id="alamat"
-                    rows={2}
-                    aria-invalid={Boolean(errors.alamat)}
-                    {...register('alamat')}
-                  />
-                  {errors.alamat ? (
-                    <p className="text-destructive text-xs">{errors.alamat.message}</p>
-                  ) : null}
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="no_wa">Nomor WhatsApp</Label>
-                    <Input
-                      id="no_wa"
-                      type="tel"
-                      placeholder="081234567890"
-                      aria-invalid={Boolean(errors.no_wa)}
-                      className="min-h-11"
-                      {...register('no_wa')}
-                    />
-                    {errors.no_wa ? (
-                      <p className="text-destructive text-xs">{errors.no_wa.message}</p>
+                    {errors.foto_utama ? (
+                      <p id="foto-utama-error" className="text-destructive text-xs">
+                        {errors.foto_utama.message}
+                      </p>
                     ) : null}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="link_gmaps">Link Google Maps</Label>
-                    <Input
-                      id="link_gmaps"
-                      type="url"
-                      placeholder="https://maps.google.com/..."
-                      aria-invalid={Boolean(errors.link_gmaps)}
-                      className="min-h-11"
-                      {...register('link_gmaps')}
-                    />
-                    {errors.link_gmaps ? (
-                      <p className="text-destructive text-xs">{errors.link_gmaps.message}</p>
+                    <Label htmlFor="galeri_url_baru" className="text-[#1B241C]">
+                      Galeri Foto ({galeriFoto.length}/6)
+                    </Label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        id="galeri_url_baru"
+                        type="url"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        placeholder="URL foto tambahan"
+                        value={galleryUrlInput}
+                        onChange={(event) => setGalleryUrlInput(event.target.value)}
+                        className="min-h-11 flex-1 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleAddGalleryUrl}
+                        className="min-h-11 justify-center gap-1.5 rounded-full border-[#E4DCCF] bg-[#FFFCF7] px-5 text-center text-sm font-semibold text-[#1B241C] hover:bg-[#F3EFE6]"
+                      >
+                        <PlusIcon className="size-4" aria-hidden="true" />
+                        Tambah URL
+                      </Button>
+                    </div>
+                    {errors.galeri_foto ? (
+                      <p className="text-destructive text-xs">
+                        {errors.galeri_foto.message ?? 'URL galeri foto tidak valid'}
+                      </p>
                     ) : null}
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Jam Operasional & Istirahat */}
-            <Card className="rounded-2xl">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ClockIcon className="text-brand-accent size-5" aria-hidden="true" />
-                  Jam Operasional &amp; Istirahat
-                </CardTitle>
+            {/* 3. Profil Usaha (Ringkasan + Form Identitas, Jam & Istirahat, Hari Libur, Pilihan Staf) */}
+            <Card className="gap-4 rounded-[20px] border border-[#E4DCCF] bg-[#FFFCF7] py-5 shadow-none">
+              <CardHeader className="space-y-1 px-5 pb-0">
+                <CardTitle className="text-base font-bold text-[#1B241C]">Profil usaha</CardTitle>
+                <div className="space-y-0.5 text-sm text-[#6F675C]">
+                  <p className="font-semibold text-[#1B241C]">{summaryName}</p>
+                  {summaryAddress ? <p>{summaryAddress}</p> : null}
+                  <p className="tabular-nums">{summarySchedule}</p>
+                </div>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="jam_buka">Jam Buka</Label>
-                    <Input
-                      id="jam_buka"
-                      type="time"
-                      aria-invalid={Boolean(errors.jam_buka)}
-                      className="min-h-11"
-                      {...register('jam_buka')}
-                    />
-                    {errors.jam_buka ? (
-                      <p className="text-destructive text-xs">{errors.jam_buka.message}</p>
-                    ) : null}
-                  </div>
+
+              <CardContent className="space-y-6 px-5">
+                {/* Identitas & Kontak */}
+                <fieldset className="space-y-4 border-t border-[#E4DCCF] pt-4">
+                  <legend className="sr-only">Identitas &amp; Kontak Usaha</legend>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="jam_tutup">Jam Tutup</Label>
+                    <Label htmlFor="nama_usaha" className="text-[#1B241C]">
+                      Nama Usaha
+                    </Label>
                     <Input
-                      id="jam_tutup"
-                      type="time"
-                      aria-invalid={Boolean(errors.jam_tutup)}
-                      className="min-h-11"
-                      {...register('jam_tutup')}
+                      id="nama_usaha"
+                      autoComplete="organization"
+                      aria-invalid={Boolean(errors.nama_usaha)}
+                      aria-describedby={errors.nama_usaha ? 'nama-usaha-error' : undefined}
+                      className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                      {...register('nama_usaha')}
                     />
-                    {errors.jam_tutup ? (
-                      <p className="text-destructive text-xs">{errors.jam_tutup.message}</p>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="jam_istirahat_mulai">Jam Istirahat Mulai</Label>
-                    <Input
-                      id="jam_istirahat_mulai"
-                      type="time"
-                      aria-invalid={Boolean(errors.jam_istirahat_mulai)}
-                      className="min-h-11"
-                      {...register('jam_istirahat_mulai')}
-                    />
-                    {errors.jam_istirahat_mulai ? (
-                      <p className="text-destructive text-xs">
-                        {errors.jam_istirahat_mulai.message}
+                    {errors.nama_usaha ? (
+                      <p id="nama-usaha-error" className="text-destructive text-xs">
+                        {errors.nama_usaha.message}
                       </p>
                     ) : null}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="jam_istirahat_selesai">Jam Istirahat Selesai</Label>
-                    <Input
-                      id="jam_istirahat_selesai"
-                      type="time"
-                      aria-invalid={Boolean(errors.jam_istirahat_selesai)}
-                      className="min-h-11"
-                      {...register('jam_istirahat_selesai')}
+                    <Label htmlFor="deskripsi" className="text-[#1B241C]">
+                      Deskripsi
+                    </Label>
+                    <Textarea
+                      id="deskripsi"
+                      rows={3}
+                      aria-invalid={Boolean(errors.deskripsi)}
+                      aria-describedby={errors.deskripsi ? 'deskripsi-error' : undefined}
+                      placeholder="Deskripsi singkat usaha"
+                      className="rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                      {...register('deskripsi')}
                     />
-                    {errors.jam_istirahat_selesai ? (
-                      <p className="text-destructive text-xs">
-                        {errors.jam_istirahat_selesai.message}
+                    {errors.deskripsi ? (
+                      <p id="deskripsi-error" className="text-destructive text-xs">
+                        {errors.deskripsi.message}
                       </p>
                     ) : null}
                   </div>
-                </div>
 
-                {/* Preset cepat ISOMA & tombol tambah istirahat */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleApplyIsomaPreset}
-                    className="rounded-full text-xs"
-                  >
-                    Preset ISOMA 12:00–13:00
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleClearBreak}
-                    className="text-muted-foreground rounded-full text-xs"
-                  >
-                    Hapus Istirahat
-                  </Button>
-                  {!extraBreakOpen && blockedSlots.length === 0 ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="alamat" className="text-[#1B241C]">
+                      Alamat
+                    </Label>
+                    <Textarea
+                      id="alamat"
+                      rows={2}
+                      autoComplete="street-address"
+                      aria-invalid={Boolean(errors.alamat)}
+                      aria-describedby={errors.alamat ? 'alamat-error' : undefined}
+                      className="rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                      {...register('alamat')}
+                    />
+                    {errors.alamat ? (
+                      <p id="alamat-error" className="text-destructive text-xs">
+                        {errors.alamat.message}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="no_wa" className="text-[#1B241C]">
+                        Nomor WhatsApp
+                      </Label>
+                      <Input
+                        id="no_wa"
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder="081234567890"
+                        aria-invalid={Boolean(errors.no_wa)}
+                        aria-describedby={errors.no_wa ? 'no-wa-error' : undefined}
+                        className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                        {...register('no_wa')}
+                      />
+                      {errors.no_wa ? (
+                        <p id="no-wa-error" className="text-destructive text-xs">
+                          {errors.no_wa.message}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="link_gmaps" className="text-[#1B241C]">
+                        Link Google Maps
+                      </Label>
+                      <Input
+                        id="link_gmaps"
+                        type="url"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        placeholder="https://maps.google.com/..."
+                        aria-invalid={Boolean(errors.link_gmaps)}
+                        aria-describedby={errors.link_gmaps ? 'link-gmaps-error' : undefined}
+                        className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                        {...register('link_gmaps')}
+                      />
+                      {errors.link_gmaps ? (
+                        <p id="link-gmaps-error" className="text-destructive text-xs">
+                          {errors.link_gmaps.message}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                </fieldset>
+
+                {/* Jam Operasional & Istirahat */}
+                <fieldset className="space-y-4 border-t border-[#E4DCCF] pt-5">
+                  <legend className="text-sm font-bold text-[#1B241C]">
+                    Jam Operasional &amp; Istirahat
+                  </legend>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="jam_buka" className="text-[#1B241C]">
+                        Jam Buka
+                      </Label>
+                      <Input
+                        id="jam_buka"
+                        type="time"
+                        aria-invalid={Boolean(errors.jam_buka)}
+                        aria-describedby={errors.jam_buka ? 'jam-buka-error' : undefined}
+                        className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                        {...register('jam_buka')}
+                      />
+                      {errors.jam_buka ? (
+                        <p id="jam-buka-error" className="text-destructive text-xs">
+                          {errors.jam_buka.message}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="jam_tutup" className="text-[#1B241C]">
+                        Jam Tutup
+                      </Label>
+                      <Input
+                        id="jam_tutup"
+                        type="time"
+                        aria-invalid={Boolean(errors.jam_tutup)}
+                        aria-describedby={errors.jam_tutup ? 'jam-tutup-error' : undefined}
+                        className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                        {...register('jam_tutup')}
+                      />
+                      {errors.jam_tutup ? (
+                        <p id="jam-tutup-error" className="text-destructive text-xs">
+                          {errors.jam_tutup.message}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="jam_istirahat_mulai" className="text-[#1B241C]">
+                        Jam Istirahat Mulai
+                      </Label>
+                      <Input
+                        id="jam_istirahat_mulai"
+                        type="time"
+                        aria-invalid={Boolean(errors.jam_istirahat_mulai)}
+                        aria-describedby={
+                          errors.jam_istirahat_mulai ? 'jam-istirahat-mulai-error' : undefined
+                        }
+                        className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                        {...register('jam_istirahat_mulai')}
+                      />
+                      {errors.jam_istirahat_mulai ? (
+                        <p id="jam-istirahat-mulai-error" className="text-destructive text-xs">
+                          {errors.jam_istirahat_mulai.message}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="jam_istirahat_selesai" className="text-[#1B241C]">
+                        Jam Istirahat Selesai
+                      </Label>
+                      <Input
+                        id="jam_istirahat_selesai"
+                        type="time"
+                        aria-invalid={Boolean(errors.jam_istirahat_selesai)}
+                        aria-describedby={
+                          errors.jam_istirahat_selesai ? 'jam-istirahat-selesai-error' : undefined
+                        }
+                        className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                        {...register('jam_istirahat_selesai')}
+                      />
+                      {errors.jam_istirahat_selesai ? (
+                        <p id="jam-istirahat-selesai-error" className="text-destructive text-xs">
+                          {errors.jam_istirahat_selesai.message}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => setExtraBreakOpen(true)}
-                      className="gap-1 rounded-full text-xs"
+                      onClick={handleApplyIsomaPreset}
+                      className="min-h-10 justify-center rounded-full border-[#E4DCCF] bg-[#FFFCF7] px-4 text-center text-xs font-semibold text-[#1B241C] hover:bg-[#F3EFE6]"
                     >
-                      <PlusIcon className="size-3.5" aria-hidden="true" />
-                      Tambah Jam Istirahat
+                      Preset ISOMA 12:00–13:00
                     </Button>
-                  ) : null}
-                </div>
-
-                {/* Jam Istirahat Tambahan */}
-                {extraBreakOpen || blockedSlots.length > 0 ? (
-                  <div className="border-border space-y-2.5 border-t pt-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="jam_tutup_tambahan_mulai">Jam Istirahat Tambahan</Label>
-                      {blockedSlots.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setValue('jam_slot_terblokir', [], { shouldDirty: true })
-                            setExtraBreakOpen(false)
-                          }}
-                          className="text-xs"
-                        >
-                          Hapus Semua
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setExtraBreakOpen(false)}
-                          className="text-xs"
-                        >
-                          Tutup
-                        </Button>
-                      )}
-                    </div>
-
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                      <div className="flex-1 space-y-1">
-                        <Label htmlFor="jam_tutup_tambahan_mulai" className="text-xs">
-                          Dari Jam
-                        </Label>
-                        <Input
-                          id="jam_tutup_tambahan_mulai"
-                          type="time"
-                          value={blockStartInput}
-                          onChange={(e) => {
-                            setBlockStartInput(e.target.value)
-                            if (blockInputError) setBlockInputError(null)
-                          }}
-                          className="min-h-11"
-                        />
-                      </div>
-                      <div className="flex-1 space-y-1">
-                        <Label htmlFor="jam_tutup_tambahan_selesai" className="text-xs">
-                          Sampai Jam
-                        </Label>
-                        <Input
-                          id="jam_tutup_tambahan_selesai"
-                          type="time"
-                          value={blockEndInput}
-                          onChange={(e) => {
-                            setBlockEndInput(e.target.value)
-                            if (blockInputError) setBlockInputError(null)
-                          }}
-                          className="min-h-11"
-                        />
-                      </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleClearBreak}
+                      className="min-h-10 justify-center rounded-full px-3 text-center text-xs text-[#6F675C]"
+                    >
+                      Hapus Istirahat
+                    </Button>
+                    {!extraBreakOpen && blockedSlots.length === 0 ? (
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={handleAddBlockedWindow}
-                        className="min-h-11 shrink-0 gap-1.5"
+                        size="sm"
+                        onClick={() => setExtraBreakOpen(true)}
+                        className="min-h-10 justify-center gap-1 rounded-full border-[#E4DCCF] bg-[#FFFCF7] px-4 text-center text-xs font-semibold text-[#1B241C] hover:bg-[#F3EFE6]"
+                      >
+                        <PlusIcon className="size-3.5" aria-hidden="true" />
+                        Tambah Jam Istirahat
+                      </Button>
+                    ) : null}
+                  </div>
+
+                  {extraBreakOpen || blockedSlots.length > 0 ? (
+                    <div className="space-y-3 border-t border-[#E4DCCF] pt-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="jam_tutup_tambahan_mulai" className="text-[#1B241C]">
+                          Jam Istirahat Tambahan
+                        </Label>
+                        {blockedSlots.length > 0 ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setValue('jam_slot_terblokir', [], { shouldDirty: true })
+                              setExtraBreakOpen(false)
+                            }}
+                            className="text-xs text-[#6F675C]"
+                          >
+                            Hapus Semua
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setExtraBreakOpen(false)}
+                            className="text-xs text-[#6F675C]"
+                          >
+                            Tutup
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                        <div className="flex-1 space-y-1">
+                          <Label htmlFor="jam_tutup_tambahan_mulai" className="text-xs">
+                            Dari Jam
+                          </Label>
+                          <Input
+                            id="jam_tutup_tambahan_mulai"
+                            type="time"
+                            value={blockStartInput}
+                            onChange={(e) => {
+                              setBlockStartInput(e.target.value)
+                              if (blockInputError) setBlockInputError(null)
+                            }}
+                            className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                          />
+                        </div>
+                        <div className="flex-1 space-y-1">
+                          <Label htmlFor="jam_tutup_tambahan_selesai" className="text-xs">
+                            Sampai Jam
+                          </Label>
+                          <Input
+                            id="jam_tutup_tambahan_selesai"
+                            type="time"
+                            value={blockEndInput}
+                            onChange={(e) => {
+                              setBlockEndInput(e.target.value)
+                              if (blockInputError) setBlockInputError(null)
+                            }}
+                            className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7]"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleAddBlockedWindow}
+                          className="min-h-11 shrink-0 justify-center gap-1.5 rounded-full border-[#E4DCCF] bg-[#FFFCF7] px-5 text-center text-sm font-semibold text-[#1B241C] hover:bg-[#F3EFE6]"
+                        >
+                          <PlusIcon className="size-4" aria-hidden="true" />
+                          Tambah
+                        </Button>
+                      </div>
+
+                      {blockInputError ? (
+                        <p className="text-destructive text-xs">{blockInputError}</p>
+                      ) : null}
+
+                      {blockedSlots.length > 0 ? (
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {blockedSlots.map((entry) => (
+                            <Badge
+                              key={entry}
+                              variant="secondary"
+                              className="gap-1.5 rounded-full border border-[#E4DCCF] bg-[#F3EFE6] py-1.5 pr-1.5 pl-3 font-mono text-xs text-[#1B241C] tabular-nums"
+                            >
+                              <span>{formatBlockedTimeRange(entry)}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveBlockedWindow(entry)}
+                                aria-label={`Hapus jam istirahat ${entry}`}
+                                className="inline-flex size-6 items-center justify-center rounded-full hover:bg-[#E4DCCF]"
+                              >
+                                <XIcon className="size-3.5" aria-hidden="true" />
+                              </button>
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </fieldset>
+
+                {/* Hari Libur */}
+                <fieldset className="space-y-4 border-t border-[#E4DCCF] pt-5">
+                  <legend className="text-sm font-bold text-[#1B241C]">Hari Libur</legend>
+
+                  <div className="space-y-2">
+                    <Label className="text-[#1B241C]">Hari Libur Rutin</Label>
+                    <Controller
+                      control={control}
+                      name="hari_libur_rutin"
+                      render={({ field }) => (
+                        <div className="flex flex-wrap gap-2">
+                          {WEEKDAY_OPTIONS.map((day) => {
+                            const selected = field.value.includes(day.value)
+                            return (
+                              <button
+                                key={day.value}
+                                type="button"
+                                aria-pressed={selected}
+                                aria-label={day.label}
+                                onClick={() => {
+                                  const next = selected
+                                    ? field.value.filter((item) => item !== day.value)
+                                    : [...field.value, day.value].sort((a, b) => a - b)
+                                  field.onChange(next)
+                                }}
+                                className={cn(
+                                  'inline-flex min-h-11 min-w-12 items-center justify-center rounded-full border px-3.5 text-center text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A3E]',
+                                  selected
+                                    ? 'border-[#123524] bg-[#123524] text-white'
+                                    : 'border-[#E4DCCF] bg-[#FFFCF7] text-[#1B241C] hover:bg-[#F3EFE6]',
+                                )}
+                              >
+                                {day.shortLabel}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="tanggal_libur_baru" className="text-[#1B241C]">
+                      Tanggal Libur Khusus
+                    </Label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        id="tanggal_libur_baru"
+                        type="date"
+                        value={newHolidayDate}
+                        onChange={(e) => {
+                          setNewHolidayDate(e.target.value)
+                          if (holidayInputError) {
+                            setHolidayInputError(null)
+                          }
+                        }}
+                        className="min-h-11 rounded-xl border-[#E4DCCF] bg-[#FFFCF7] sm:max-w-xs"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleAddSpecialHoliday}
+                        className="min-h-11 justify-center gap-1.5 rounded-full border-[#E4DCCF] bg-[#FFFCF7] px-5 text-center text-sm font-semibold text-[#1B241C] hover:bg-[#F3EFE6]"
                       >
                         <PlusIcon className="size-4" aria-hidden="true" />
-                        Tambah
+                        Tambah Tanggal
                       </Button>
                     </div>
-
-                    {blockInputError ? (
-                      <p className="text-destructive text-xs">{blockInputError}</p>
+                    {holidayInputError ? (
+                      <p className="text-destructive text-xs">{holidayInputError}</p>
                     ) : null}
 
-                    {blockedSlots.length > 0 ? (
+                    {specialHolidays.length > 0 ? (
                       <div className="flex flex-wrap gap-2 pt-1">
-                        {blockedSlots.map((entry) => (
+                        {specialHolidays.map((dateStr) => (
                           <Badge
-                            key={entry}
+                            key={dateStr}
                             variant="secondary"
-                            className="gap-1.5 py-1.5 pr-1.5 pl-3 font-mono text-xs tabular-nums"
+                            className="gap-1.5 rounded-full border border-[#E4DCCF] bg-[#F3EFE6] py-1.5 pr-1.5 pl-3 text-xs text-[#1B241C]"
                           >
-                            <span>{formatBlockedTimeRange(entry)}</span>
+                            <span>{formatTanggal(dateStr)}</span>
                             <button
                               type="button"
-                              onClick={() => handleRemoveBlockedWindow(entry)}
-                              aria-label={`Hapus jam istirahat ${entry}`}
-                              className="hover:bg-muted-foreground/20 inline-flex size-6 items-center justify-center rounded-full"
+                              onClick={() => handleRemoveSpecialHoliday(dateStr)}
+                              aria-label={`Hapus tanggal libur ${dateStr}`}
+                              className="inline-flex size-6 items-center justify-center rounded-full hover:bg-[#E4DCCF]"
                             >
                               <XIcon className="size-3.5" aria-hidden="true" />
                             </button>
@@ -741,136 +937,40 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
                       </div>
                     ) : null}
                   </div>
-                ) : null}
-              </CardContent>
-            </Card>
+                </fieldset>
 
-            {/* Hari Libur */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Hari Libur</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="space-y-2">
-                  <Label>Hari Libur Rutin</Label>
-                  <Controller
-                    control={control}
-                    name="hari_libur_rutin"
-                    render={({ field }) => (
-                      <div className="flex flex-wrap gap-2">
-                        {WEEKDAY_OPTIONS.map((day) => {
-                          const selected = field.value.includes(day.value)
-                          return (
-                            <button
-                              key={day.value}
-                              type="button"
-                              aria-pressed={selected}
-                              aria-label={day.label}
-                              onClick={() => {
-                                const next = selected
-                                  ? field.value.filter((item) => item !== day.value)
-                                  : [...field.value, day.value].sort((a, b) => a - b)
-                                field.onChange(next)
-                              }}
-                              className={cn(
-                                'focus-visible:ring-ring inline-flex min-h-11 min-w-12 items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2',
-                                selected
-                                  ? 'border-brand-accent bg-brand-accent text-brand-accent-foreground'
-                                  : 'border-input bg-background text-foreground hover:bg-muted',
-                              )}
-                            >
-                              {day.shortLabel}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="tanggal_libur_baru">Tanggal Libur Khusus</Label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input
-                      id="tanggal_libur_baru"
-                      type="date"
-                      value={newHolidayDate}
-                      onChange={(e) => {
-                        setNewHolidayDate(e.target.value)
-                        if (holidayInputError) {
-                          setHolidayInputError(null)
-                        }
-                      }}
-                      className="min-h-11 sm:max-w-xs"
-                    />
-                    <Button
-                      type="button"
+                {/* Pilihan Staf */}
+                <div className="flex items-center justify-between gap-3 border-t border-[#E4DCCF] pt-5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-[#1B241C]">Pilihan Staf</span>
+                    <Badge
                       variant="outline"
-                      onClick={handleAddSpecialHoliday}
-                      className="min-h-11 gap-1.5"
+                      className="rounded-full border-[#E4DCCF] bg-[#F3EFE6] px-3 py-0.5 text-xs text-[#6F675C]"
                     >
-                      <PlusIcon className="size-4" aria-hidden="true" />
-                      Tambah Tanggal
-                    </Button>
+                      Segera hadir
+                    </Badge>
                   </div>
-                  {holidayInputError ? (
-                    <p className="text-destructive text-xs">{holidayInputError}</p>
-                  ) : null}
-
-                  {specialHolidays.length > 0 ? (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {specialHolidays.map((dateStr) => (
-                        <Badge
-                          key={dateStr}
-                          variant="secondary"
-                          className="gap-1.5 py-1.5 pr-1.5 pl-3 text-xs"
-                        >
-                          <span>{formatTanggal(dateStr)}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSpecialHoliday(dateStr)}
-                            aria-label={`Hapus tanggal libur ${dateStr}`}
-                            className="hover:bg-muted-foreground/20 inline-flex size-6 items-center justify-center rounded-full"
-                          >
-                            <XIcon className="size-3.5" aria-hidden="true" />
-                          </button>
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Pilihan Staf */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-3">
-                  <CardTitle className="flex items-center gap-2">
-                    Pilihan Staf
-                    <Badge variant="outline">Segera hadir</Badge>
-                  </CardTitle>
                   <Switch aria-label="Pilih staf" checked={false} disabled />
                 </div>
-              </CardHeader>
+              </CardContent>
             </Card>
 
             {updateMutation.isError ? (
               <div
                 role="alert"
-                className="border-destructive/30 bg-destructive/10 text-destructive rounded-md border px-3 py-2.5 text-sm"
+                className="border-destructive/30 bg-destructive/10 text-destructive rounded-2xl border px-4 py-3 text-sm"
               >
                 {getFriendlyErrorMessage(updateMutation.error)}
               </div>
             ) : null}
 
-            <div className="flex items-center justify-end gap-3 pt-1">
+            <div className="flex items-center justify-end pt-1">
               <Button
                 type="submit"
                 disabled={updateMutation.isPending || !isDirty}
-                className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 w-full rounded-full sm:w-auto sm:min-w-44"
+                className="min-h-12 w-full justify-center rounded-full bg-[#123524] px-8 text-center text-sm font-semibold text-white hover:bg-[#123524]/90 sm:w-auto sm:min-w-52"
               >
-                {updateMutation.isPending ? 'Menyimpan...' : 'Simpan Pengaturan'}
+                {updateMutation.isPending ? 'Menyimpan...' : 'Simpan perubahan'}
               </Button>
             </div>
           </form>

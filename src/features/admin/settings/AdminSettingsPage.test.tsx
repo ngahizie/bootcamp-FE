@@ -130,6 +130,10 @@ describe('AdminSettingsPage (integrasi MSW)', () => {
     renderSettingsPage()
 
     expect(await screen.findByDisplayValue('Pangkas Rapi Studio')).toBeInTheDocument()
+    expect(screen.getByText('Link halaman booking')).toBeInTheDocument()
+    expect(screen.getByText('Foto tempat')).toBeInTheDocument()
+    expect(screen.getByText('Profil usaha')).toBeInTheDocument()
+    expect(screen.getByText(/09:00–20:00/)).toBeInTheDocument()
     const publicInput = screen.getByLabelText(/link halaman publik/i) as HTMLInputElement
     expect(publicInput.value).toMatch(/\/pangkas-rapi-studio$/)
 
@@ -150,7 +154,7 @@ describe('AdminSettingsPage (integrasi MSW)', () => {
     await user.clear(breakStartInput)
     await user.type(breakStartInput, '07:30')
 
-    await user.click(screen.getByRole('button', { name: /simpan pengaturan/i }))
+    await user.click(screen.getByRole('button', { name: /simpan perubahan/i }))
 
     expect(
       await screen.findByText(/jam istirahat harus berada di dalam jam buka dan jam tutup/i),
@@ -169,10 +173,10 @@ describe('AdminSettingsPage (integrasi MSW)', () => {
     await user.type(screen.getByLabelText(/tanggal libur khusus/i), holidayDate)
     await user.click(screen.getByRole('button', { name: /tambah tanggal/i }))
 
-    await user.click(screen.getByRole('button', { name: /simpan pengaturan/i }))
+    await user.click(screen.getByRole('button', { name: /simpan perubahan/i }))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /simpan pengaturan/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /simpan perubahan/i })).toBeDisabled()
     })
 
     const publicBusiness = await getBusinessBySlug('pangkas-rapi-studio')
@@ -212,9 +216,9 @@ describe('AdminSettingsPage (integrasi MSW)', () => {
 
     expect(screen.getByText('15:15–15:45')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /simpan pengaturan/i }))
+    await user.click(screen.getByRole('button', { name: /simpan perubahan/i }))
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /simpan pengaturan/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /simpan perubahan/i })).toBeDisabled()
     })
 
     const publicBusiness = await getBusinessBySlug('pangkas-rapi-studio')

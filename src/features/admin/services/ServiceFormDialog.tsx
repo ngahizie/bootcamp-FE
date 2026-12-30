@@ -119,6 +119,14 @@ export function ServiceFormDialog({
     } catch (error) {
       if (isApiError(error) && error.status === 400 && error.details) {
         let hasFieldError = false
+        const detailField =
+          typeof error.details.field === 'string' ? error.details.field : undefined
+        if (detailField && VALID_FIELD_NAMES.has(detailField as keyof ServiceFormValues)) {
+          form.setError(detailField as keyof ServiceFormValues, {
+            message: error.message || getFriendlyErrorMessage(error),
+          })
+          hasFieldError = true
+        }
         for (const [field, message] of Object.entries(error.details)) {
           if (
             VALID_FIELD_NAMES.has(field as keyof ServiceFormValues) &&
@@ -138,7 +146,7 @@ export function ServiceFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="border-[#E4DCCF] bg-[#FFFCF7] text-[#1B241C] sm:max-w-md sm:rounded-[20px]">
         <DialogHeader>
           <DialogTitle>{isEditing ? 'Edit Layanan' : 'Tambah Layanan'}</DialogTitle>
           <DialogDescription>
