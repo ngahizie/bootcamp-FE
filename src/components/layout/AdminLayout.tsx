@@ -1,6 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { ClipboardListIcon, LayoutGridIcon, LogOutIcon, SettingsIcon } from 'lucide-react'
-import { BrandLogo } from '@/components/shared'
+import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -8,12 +6,9 @@ export type AdminNavTab = 'antrean' | 'layanan' | 'pengaturan'
 
 export interface AdminLayoutProps {
   businessName: string
-  title?: string
   activeTab: AdminNavTab
   onNavigate: (tab: AdminNavTab) => void
   onLogout: () => void
-  headerAction?: ReactNode
-  accentColor?: string
   children: ReactNode
   className?: string
 }
@@ -21,93 +16,67 @@ export interface AdminLayoutProps {
 const NAV_ITEMS: ReadonlyArray<{
   id: AdminNavTab
   label: string
-  icon: typeof ClipboardListIcon
 }> = [
-  { id: 'antrean', label: 'Antrean', icon: ClipboardListIcon },
-  { id: 'layanan', label: 'Layanan', icon: LayoutGridIcon },
-  { id: 'pengaturan', label: 'Pengaturan', icon: SettingsIcon },
+  { id: 'antrean', label: 'Antrean' },
+  { id: 'layanan', label: 'Layanan' },
+  { id: 'pengaturan', label: 'Pengaturan' },
 ]
 
 export function AdminLayout({
   businessName,
-  title,
   activeTab,
   onNavigate,
   onLogout,
-  headerAction,
-  accentColor,
   children,
   className,
 }: AdminLayoutProps) {
-  const accentStyle: CSSProperties | undefined = accentColor
-    ? ({ '--brand-accent': accentColor } as CSSProperties)
-    : undefined
-
   return (
-    <div style={accentStyle} className="bg-background text-foreground flex min-h-svh flex-col">
-      <header className="border-border bg-card border-b shadow-2xs">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <BrandLogo size="md" />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="bg-brand-accent/10 text-brand-accent rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase">
-                    SIRAM Pemilik
-                  </span>
-                  <p className="text-muted-foreground truncate text-xs font-medium">
-                    {businessName}
-                  </p>
-                </div>
-                <p className="text-foreground truncate text-base font-bold tracking-tight sm:text-lg">
-                  {title ?? NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'Admin'}
-                </p>
-              </div>
-            </div>
-            {headerAction ? <div className="shrink-0 md:hidden">{headerAction}</div> : null}
+    <div className="siram-v4 flex min-h-svh flex-col">
+      <header className="border-b border-[#E4DCCF] bg-[#F3EFE6] md:bg-[#FFFCF7]">
+        <div className="mx-auto grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 px-4 py-4 md:flex md:items-center md:justify-between md:px-8 md:py-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[#0B7A3E]">SIRAM Pemilik</p>
+            <p className="truncate text-base font-bold tracking-tight text-[#1B241C]">
+              {businessName}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end">
-            {headerAction ? <div className="hidden shrink-0 md:block">{headerAction}</div> : null}
+          <button
+            type="button"
+            onClick={onLogout}
+            className="inline-flex min-h-11 items-center justify-center self-center px-1 text-center text-sm font-medium text-[#6F675C] outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A3E] md:order-3"
+          >
+            Keluar
+          </button>
 
-            <nav
-              aria-label="Navigasi admin"
-              className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 md:w-auto md:pb-0"
-            >
-              {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-                const isActive = activeTab === id
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => onNavigate(id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={cn(
-                      'focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 sm:gap-2 sm:px-3.5 sm:text-sm',
-                      isActive
-                        ? 'bg-brand-accent text-brand-accent-foreground shadow-xs'
-                        : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
-                    )}
-                  >
-                    <Icon className="size-4 shrink-0" aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                )
-              })}
-              <button
-                type="button"
-                onClick={onLogout}
-                className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 sm:gap-2 sm:px-3.5 sm:text-sm"
-              >
-                <LogOutIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span>Keluar</span>
-              </button>
-            </nav>
-          </div>
+          <nav
+            aria-label="Navigasi admin"
+            className="col-span-2 flex flex-wrap items-center gap-2 md:order-2 md:ml-auto md:flex-nowrap"
+          >
+            {NAV_ITEMS.map(({ id, label }) => {
+              const isActive = activeTab === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onNavigate(id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2 text-center text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A3E]',
+                    isActive
+                      ? 'bg-[#123524] text-white'
+                      : 'border border-[#E4DCCF] bg-[#FFFCF7] text-[#1B241C]',
+                  )}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </nav>
         </div>
       </header>
 
-      <main className={cn('mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8', className)}>
+      <main className={cn('mx-auto w-full flex-1 px-4 py-4 md:px-8 md:py-6', className)}>
         {children}
       </main>
     </div>

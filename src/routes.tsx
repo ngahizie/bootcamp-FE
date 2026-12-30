@@ -101,7 +101,6 @@ function AdminDashboardRoute() {
   return (
     <AdminLayout
       businessName={user?.nama_usaha ?? business?.nama_usaha ?? 'Dashboard Admin'}
-      title="Antrean Hari Ini"
       activeTab="antrean"
       onNavigate={handleNavigate}
       onLogout={handleLogout}
@@ -121,7 +120,6 @@ function AdminServicesRoute() {
   return (
     <AdminLayout
       businessName={user?.nama_usaha ?? 'Dashboard Admin'}
-      title="Manajemen Layanan"
       activeTab="layanan"
       onNavigate={handleNavigate}
       onLogout={handleLogout}
