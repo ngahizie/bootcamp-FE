@@ -61,13 +61,13 @@ export function CustomerRegisterPage() {
     }
 
     try {
-      const customer = await register({
+      const message = await register({
         nama: trimmedNama,
         email: trimmedEmail,
         telepon: trimmedTelepon,
         password,
       })
-      toast.success(`Akun ${customer.nama} berhasil dibuat!`)
+      toast.success(message)
       void navigate('/', { replace: true })
     } catch (error) {
       setErrorMsg(getFriendlyErrorMessage(error))
