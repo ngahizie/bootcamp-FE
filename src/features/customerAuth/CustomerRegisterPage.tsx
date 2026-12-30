@@ -61,14 +61,26 @@ export function CustomerRegisterPage() {
     }
 
     try {
-      const customer = await register({
+      const result: unknown = await register({
         nama: trimmedNama,
         email: trimmedEmail,
         telepon: trimmedTelepon,
         password,
       })
-      toast.success(`Akun ${customer.nama} berhasil dibuat!`)
-      void navigate('/', { replace: true })
+      const backendMessage =
+        typeof result === 'string'
+          ? result.trim()
+          : result &&
+              typeof result === 'object' &&
+              'message' in result &&
+              typeof (result as { message?: unknown }).message === 'string'
+            ? (result as { message: string }).message.trim()
+            : ''
+      toast.success(
+        backendMessage ||
+          'Pendaftaran diterima. Silakan masuk dengan email atau nomor telepon dan password yang Anda daftarkan.',
+      )
+      void navigate('/login', { replace: true })
     } catch (error) {
       setErrorMsg(getFriendlyErrorMessage(error))
     }
