@@ -6,19 +6,19 @@ PNG bisa dibuka langsung di GitHub. File `SIRAM-UI-v5-Admin.figcraft` adalah sum
 
 ## File
 
-| File | Isi |
-| --- | --- |
-| `catatan-desain.png` | Arah desain: warna, navigasi header, antrean sebagai daftar kerja |
-| `usulan-antrean-pangkas.png` | Antrean pangkas di HP |
-| `usulan-antrean-pangkas-tablet.png` | Antrean pangkas di tablet |
-| `usulan-antrean-pangkas-laptop.png` | Antrean pangkas di laptop |
-| `usulan-antrean-klinik.png` | Antrean klinik, termasuk keadaan kosong |
-| `usulan-antrean-kafe.png` | Antrean kafe dengan ketersediaan meja |
-| `usulan-antrean-restoran.png` | Antrean restoran dengan ketersediaan meja |
-| `usulan-layanan-pangkas.png` | Halaman layanan pangkas |
-| `usulan-layanan-kafe.png` | Halaman layanan kafe, mode meja |
-| `usulan-pengaturan-pangkas.png` | Halaman pengaturan |
-| `SIRAM-UI-v5-Admin.figcraft` | File FigCraft lengkap |
+| File                                | Isi                                                               |
+| ----------------------------------- | ----------------------------------------------------------------- |
+| `catatan-desain.png`                | Arah desain: warna, navigasi header, antrean sebagai daftar kerja |
+| `usulan-antrean-pangkas.png`        | Antrean pangkas di HP                                             |
+| `usulan-antrean-pangkas-tablet.png` | Antrean pangkas di tablet                                         |
+| `usulan-antrean-pangkas-laptop.png` | Antrean pangkas di laptop                                         |
+| `usulan-antrean-klinik.png`         | Antrean klinik, termasuk keadaan kosong                           |
+| `usulan-antrean-kafe.png`           | Antrean kafe dengan ketersediaan meja                             |
+| `usulan-antrean-restoran.png`       | Antrean restoran dengan ketersediaan meja                         |
+| `usulan-layanan-pangkas.png`        | Halaman layanan pangkas                                           |
+| `usulan-layanan-kafe.png`           | Halaman layanan kafe, mode meja                                   |
+| `usulan-pengaturan-pangkas.png`     | Halaman pengaturan                                                |
+| `SIRAM-UI-v5-Admin.figcraft`        | File FigCraft lengkap                                             |
 
 ## Siapa melihat apa
 

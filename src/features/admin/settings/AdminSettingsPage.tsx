@@ -265,7 +265,6 @@ export function AdminSettingsPage({ onNavigate, onLogout }: AdminSettingsPagePro
   return (
     <AdminLayout
       businessName={business?.nama_usaha ?? 'Dashboard Admin'}
-      title="Pengaturan Usaha"
       activeTab="pengaturan"
       onNavigate={onNavigate ?? (() => {})}
       onLogout={onLogout ?? (() => {})}
