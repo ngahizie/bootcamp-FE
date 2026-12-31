@@ -1,16 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  ArmchairIcon,
-  CalendarIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ClipboardListIcon,
-  MessageCircleIcon,
-  PlusIcon,
-  PowerIcon,
-  RefreshCwIcon,
-  StoreIcon,
-} from 'lucide-react'
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
@@ -27,9 +16,7 @@ import {
   type StoreStatusAction,
   type UpdateBookingStatusRequest,
 } from '@/api'
-import { EmptyState, ErrorState, LoadingSkeleton, PageHeader } from '@/components/shared'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { ErrorState, LoadingSkeleton } from '@/components/shared'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { isTableCapacityBusiness } from '@/lib/bookingMode'
 import { formatTanggal } from '@/lib/format'
@@ -37,7 +24,6 @@ import { evaluateStoreAvailability } from '@/lib/storeOperational'
 import { addDaysToYmd, getTodayWIB, isValidDateString } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { BookingQueueCard } from './BookingQueueCard'
-import { BookingSummaryCards } from './BookingSummaryCards'
 import { CancelBookingDialog } from './CancelBookingDialog'
 import { StoreStatusDialog } from './StoreStatusDialog'
 import { useAdminBookingsQuery, useUpdateBookingStatusMutation } from './useAdminBookings'
@@ -67,13 +53,12 @@ export interface AdminDashboardPageProps {
 const STATUS_TABS: ReadonlyArray<{
   value: AdminBookingStatusFilter
   label: string
-  summaryKey: keyof DailySummary
 }> = [
-  { value: 'all', label: 'Semua', summaryKey: 'total' },
-  { value: 'menunggu', label: 'Menunggu', summaryKey: 'menunggu' },
-  { value: 'sedang_dilayani', label: 'Dilayani', summaryKey: 'sedang_dilayani' },
-  { value: 'selesai', label: 'Selesai', summaryKey: 'selesai' },
-  { value: 'batal', label: 'Batal', summaryKey: 'batal' },
+  { value: 'all', label: 'Semua' },
+  { value: 'menunggu', label: 'Menunggu' },
+  { value: 'sedang_dilayani', label: 'Dilayani' },
+  { value: 'selesai', label: 'Selesai' },
+  { value: 'batal', label: 'Batal' },
 ]
 
 const EMPTY_SUMMARY: DailySummary = {
@@ -236,325 +221,307 @@ export function AdminDashboardPage({
     void handleTransition(booking, 'batal')
   }
 
-  return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Antrean Hari Ini"
-        description={
-          isValidDateString(selectedDate)
-            ? formatTanggal(selectedDate)
-            : 'Pantau dan kelola antrean harian.'
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setWalkInOpen(true)}
-              className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 gap-1.5 rounded-full px-4"
-            >
-              <PlusIcon className="size-4" aria-hidden="true" />
-              Tambah Walk-in / WA
-            </Button>
-            {headerActions}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={bookingsQuery.isFetching}
-              onClick={() => {
-                void bookingsQuery.refetch()
-              }}
-              aria-label="Muat ulang daftar antrean"
-              className="min-h-11 gap-1.5"
-            >
-              <RefreshCwIcon
-                className={cn('size-4', bookingsQuery.isFetching && 'animate-spin')}
-                aria-hidden="true"
-              />
-              Muat Ulang
-            </Button>
-          </div>
-        }
-      />
+  const queueNoun = isTableCapacity ? 'reservasi' : 'antrean'
 
-      {/* Panel Cepat Status Buka / Tutup Toko */}
+  const storeStatusAndWalkIn = (
+    <div className="space-y-3">
       {availability ? (
         <section
           aria-label="Status operasional toko"
-          className={cn(
-            'flex flex-col gap-3 rounded-2xl border p-4 shadow-2xs transition-colors sm:flex-row sm:items-center sm:justify-between',
-            !availability.isClosedToday
-              ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30'
-              : availability.status === 'closing_after_queue'
-                ? 'border-amber-300 bg-amber-50/80 dark:border-amber-800 dark:bg-amber-950/30'
-                : 'border-border bg-muted/60',
-          )}
+          className="flex items-center justify-between gap-3 rounded-3xl border border-[#E4DCCF] bg-[#FFFCF7] p-4 sm:p-5 lg:flex-col lg:items-start lg:gap-4"
         >
-          <div className="flex items-start gap-3">
-            <span
+          <div className="min-w-0 space-y-1">
+            <div
+              data-testid="store-status-badge"
               className={cn(
-                'mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl',
+                'inline-flex items-center gap-2 text-base font-bold',
                 !availability.isClosedToday
-                  ? 'bg-brand-accent text-brand-accent-foreground'
+                  ? 'text-[#0B7A3E]'
                   : availability.status === 'closing_after_queue'
-                    ? 'bg-amber-500 text-white'
-                    : 'bg-muted-foreground/20 text-muted-foreground',
+                    ? 'text-[#9A6700]'
+                    : 'text-[#6F675C]',
               )}
             >
-              <StoreIcon className="size-5" aria-hidden="true" />
-            </span>
-            <div className="space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-foreground text-sm font-bold">{resolvedBusinessName}</span>
-                <span
-                  data-testid="store-status-badge"
-                  className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                    !availability.isClosedToday
-                      ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300'
-                      : availability.status === 'closing_after_queue'
-                        ? 'bg-amber-600/15 text-amber-900 dark:text-amber-300'
-                        : 'bg-muted-foreground/20 text-muted-foreground',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'size-2 rounded-full',
-                      !availability.isClosedToday
-                        ? 'bg-emerald-500'
-                        : availability.status === 'closing_after_queue'
-                          ? 'bg-amber-500'
-                          : 'bg-muted-foreground',
-                    )}
-                  />
-                  {availability.badgeLabel}
-                </span>
-              </div>
-              <p className="text-muted-foreground text-xs">{availability.detailLabel}</p>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'size-2.5 shrink-0 rounded-full',
+                  !availability.isClosedToday
+                    ? 'bg-[#0B7A3E]'
+                    : availability.status === 'closing_after_queue'
+                      ? 'bg-[#C2820A]'
+                      : 'bg-[#9A9185]',
+                )}
+              />
+              <span>{availability.badgeLabel}</span>
             </div>
+            <p className="text-sm text-[#6F675C]">{availability.detailLabel}</p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="shrink-0">
             {!availability.isClosedToday ? (
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 onClick={() => setStoreDialogMode('close')}
-                className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive min-h-11 gap-1.5 rounded-full px-4 font-semibold"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E4DCCF] bg-[#FFFCF7] px-5 text-center text-sm font-semibold whitespace-nowrap text-[#8A2C22] outline-none hover:bg-[#F5E1DE]/40 focus-visible:ring-2 focus-visible:ring-[#8A2C22]"
               >
-                <PowerIcon className="size-4" aria-hidden="true" />
-                Tutup Toko
-              </Button>
+                Tutup toko
+              </button>
             ) : (
-              <Button
+              <button
                 type="button"
-                size="sm"
                 onClick={() => setStoreDialogMode('reopen')}
-                className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11 gap-1.5 rounded-full px-4 font-semibold"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#0B7A3E] px-5 text-center text-sm font-semibold whitespace-nowrap text-[#FFFCF7] outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#0B7A3E]"
               >
-                <PowerIcon className="size-4" aria-hidden="true" />
-                Buka Toko
-              </Button>
+                Buka toko
+              </button>
             )}
           </div>
         </section>
       ) : null}
 
-      {/* Pemilih tanggal (default hari ini WIB) */}
-      <div className="bg-card border-border flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3">
-        <div className="flex flex-1 items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label="Hari sebelumnya"
-            onClick={() => setSelectedDate((prev) => addDaysToYmd(prev, -1))}
-            className="min-h-11 min-w-11 shrink-0"
-          >
-            <ChevronLeftIcon className="size-4" aria-hidden="true" />
-          </Button>
+      <button
+        type="button"
+        onClick={() => setWalkInOpen(true)}
+        className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#123524] px-6 text-center text-sm font-semibold text-[#FFFCF7] transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#0B7A3E]"
+      >
+        Tambah walk-in
+      </button>
 
-          <div className="relative flex-1 sm:max-w-[200px]">
-            <CalendarIcon
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
-              type="date"
-              aria-label="Pilih tanggal antrean"
-              value={selectedDate}
-              onChange={(event) => handleDateInputChange(event.target.value)}
-              className="min-h-11 pl-9"
-            />
-          </div>
+      {headerActions ? (
+        <div className="flex flex-wrap items-center gap-2">{headerActions}</div>
+      ) : null}
+    </div>
+  )
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label="Hari berikutnya"
-            onClick={() => setSelectedDate((prev) => addDaysToYmd(prev, 1))}
-            className="min-h-11 min-w-11 shrink-0"
-          >
-            <ChevronRightIcon className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
-
-        {!isToday ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => setSelectedDate(todayWib)}
-            className="min-h-11"
-          >
-            Hari Ini
-          </Button>
-        ) : null}
+  return (
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+      {/* Judul halaman */}
+      <div className="order-1 space-y-1 lg:col-start-1 lg:row-start-1">
+        <h1 className="text-[30px] leading-tight font-bold tracking-tight text-[#1B241C]">
+          Antrean
+        </h1>
+        <p className="text-sm text-[#6F675C]">
+          {isValidDateString(selectedDate)
+            ? formatTanggal(selectedDate)
+            : 'Pantau dan kelola antrean harian.'}
+        </p>
       </div>
 
-      {/* Ringkasan ketersediaan meja (khusus resto/cafe) */}
-      {isTableCapacity && tableSummaries.length > 0 ? (
-        <section
-          aria-label="Ketersediaan meja"
-          className="bg-card border-border space-y-2.5 rounded-2xl border p-4 shadow-2xs"
-        >
-          <div className="flex items-center gap-2">
-            <ArmchairIcon className="text-muted-foreground size-4" aria-hidden="true" />
-            <h2 className="text-foreground text-sm font-semibold">Ketersediaan Meja</h2>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {tableSummaries.map((item) => (
-              <div
-                key={item.id}
-                className="border-border/80 bg-muted/30 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
-              >
-                <span className="text-foreground truncate font-medium">{item.nama_layanan}</span>
-                <span
-                  className={cn(
-                    'shrink-0 font-semibold tabular-nums',
-                    item.available > 0
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-rose-700 dark:text-rose-400',
-                  )}
-                >
-                  {item.available > 0 ? `Tersisa ${item.available} / ${item.total}` : 'Penuh'}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
+      {/* Status toko & Tambah walk-in: di bawah judul (HP), bawah daftar (tablet), kolom kanan (laptop) */}
+      <aside className="order-2 md:order-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {storeStatusAndWalkIn}
+      </aside>
 
-      {/* Kartu ringkasan summary */}
-      <BookingSummaryCards summary={summary} />
+      {/* Kolom kerja utama: tanggal, filter chip, ringkasan 1 baris, meja, daftar booking */}
+      <div className="order-3 space-y-4 lg:col-start-1 lg:row-start-2">
+        {/* Pemilih tanggal (tetap: hari sebelumnya, kolom tanggal, hari berikutnya) */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            aria-label="Hari sebelumnya"
+            onClick={() => setSelectedDate((prev) => addDaysToYmd(prev, -1))}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-[#E4DCCF] bg-[#FFFCF7] text-[#1B241C] outline-none hover:bg-[#FAF6EE] focus-visible:ring-2 focus-visible:ring-[#0B7A3E]"
+          >
+            <ChevronLeftIcon className="size-4" aria-hidden="true" />
+          </button>
 
-      {/* Tab filter status (scrollable di mobile 360px) */}
-      <Tabs
-        value={statusFilter}
-        onValueChange={(value) => setStatusFilter(value as AdminBookingStatusFilter)}
-      >
-        <div className="-mx-1 overflow-x-auto px-1 pb-1">
-          <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 p-1 sm:w-full">
-            {STATUS_TABS.map((tab) => (
-              <TabsTrigger
-                key={tab.value}
-                value={tab.value}
-                className="min-h-10 gap-1.5 px-3 text-xs sm:flex-1 sm:text-sm"
-              >
-                <span>{tab.label}</span>
-                <span className="bg-background/80 text-muted-foreground rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">
-                  {summary[tab.summaryKey]}
-                </span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <input
+            type="date"
+            aria-label="Pilih tanggal antrean"
+            value={selectedDate}
+            onChange={(event) => handleDateInputChange(event.target.value)}
+            className="min-h-11 min-w-0 flex-1 rounded-full border border-[#E4DCCF] bg-[#FFFCF7] px-4 text-sm font-semibold text-[#1B241C] outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A3E] md:max-w-[220px] md:flex-none"
+          />
+
+          <button
+            type="button"
+            aria-label="Hari berikutnya"
+            onClick={() => setSelectedDate((prev) => addDaysToYmd(prev, 1))}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-[#E4DCCF] bg-[#FFFCF7] text-[#1B241C] outline-none hover:bg-[#FAF6EE] focus-visible:ring-2 focus-visible:ring-[#0B7A3E]"
+          >
+            <ChevronRightIcon className="size-4" aria-hidden="true" />
+          </button>
+
+          {!isToday ? (
+            <button
+              type="button"
+              onClick={() => setSelectedDate(todayWib)}
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E4DCCF] bg-[#FFFCF7] px-4 text-center text-sm font-semibold text-[#1B241C] outline-none hover:bg-[#FAF6EE] focus-visible:ring-2 focus-visible:ring-[#0B7A3E]"
+            >
+              Hari Ini
+            </button>
+          ) : null}
         </div>
-      </Tabs>
 
-      {/* Daftar antrean */}
-      {bookingsQuery.isPending ? (
-        <LoadingSkeleton variant="list" count={4} label="Memuat daftar antrean..." />
-      ) : bookingsQuery.isError ? (
-        <ErrorState
-          title="Gagal memuat antrean"
-          message={getFriendlyErrorMessage(bookingsQuery.error)}
-          onRetry={() => {
-            void bookingsQuery.refetch()
-          }}
-        />
-      ) : bookings.length === 0 ? (
-        <EmptyState
-          icon={<ClipboardListIcon className="size-6" aria-hidden="true" />}
-          title="Belum ada antrean"
-          description={
-            statusFilter === 'all'
-              ? `Belum ada reservasi pada ${isValidDateString(selectedDate) ? formatTanggal(selectedDate) : selectedDate}.`
-              : 'Tidak ada antrean dengan status yang dipilih pada tanggal ini.'
-          }
-          action={
-            statusFilter !== 'all' ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setStatusFilter('all')}
-                className="min-h-11"
-              >
-                Tampilkan Semua Status
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="grid gap-3 lg:grid-cols-2" aria-label="Daftar antrean">
-          {bookings.map((booking) => {
-            const waHref = buildWhatsAppConfirmationLink({
-              booking,
-              businessName: resolvedBusinessName,
-            })
-            const extraNode = (
-              <>
-                {waHref ? (
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11 gap-1.5 border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+        {/* Chip filter status */}
+        <Tabs
+          value={statusFilter}
+          onValueChange={(value) => setStatusFilter(value as AdminBookingStatusFilter)}
+        >
+          <div className="-mx-1 overflow-x-auto px-1 pb-0.5">
+            <TabsList className="inline-flex h-auto w-max justify-start gap-2 rounded-none bg-transparent p-0">
+              {STATUS_TABS.map((tab) => (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className="inline-flex min-h-10 flex-none items-center justify-center rounded-full border border-[#E4DCCF] bg-[#FFFCF7] px-4 py-1.5 text-center text-sm font-semibold whitespace-nowrap text-[#1B241C] shadow-none transition-colors focus-visible:ring-2 focus-visible:ring-[#0B7A3E] data-[state=active]:border-[#123524] data-[state=active]:bg-[#123524] data-[state=active]:text-[#FFFCF7] data-[state=active]:shadow-none"
+                >
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        </Tabs>
+
+        {/* Ringkasan satu baris */}
+        <p aria-label="Ringkasan antrean harian" className="text-sm text-[#6F675C] tabular-nums">
+          {summary.total === 0 ? (
+            <>
+              <span data-testid="summary-total">0</span> {queueNoun} hari ini
+              <span data-testid="summary-menunggu" className="sr-only">
+                0
+              </span>
+              <span data-testid="summary-sedang_dilayani" className="sr-only">
+                0
+              </span>
+              <span data-testid="summary-selesai" className="sr-only">
+                0
+              </span>
+            </>
+          ) : (
+            <>
+              <span data-testid="summary-total">{summary.total}</span> {queueNoun}
+              {' · '}
+              <span data-testid="summary-menunggu">{summary.menunggu}</span> menunggu
+              {' · '}
+              <span data-testid="summary-sedang_dilayani">{summary.sedang_dilayani}</span> dilayani
+              {summary.selesai > 0 ? (
+                <>
+                  {' · '}
+                  <span data-testid="summary-selesai">{summary.selesai}</span> selesai
+                </>
+              ) : (
+                <span data-testid="summary-selesai" className="sr-only">
+                  0
+                </span>
+              )}
+            </>
+          )}
+        </p>
+
+        {/* Ringkasan ketersediaan meja (khusus resto/kafe) */}
+        {isTableCapacity && tableSummaries.length > 0 ? (
+          <section
+            aria-label="Ketersediaan meja"
+            className="space-y-3 rounded-3xl border border-[#E4DCCF] bg-[#FFFCF7] p-5"
+          >
+            <h2 className="text-sm font-bold text-[#1B241C]">Ketersediaan meja</h2>
+            <ul className="space-y-2.5 text-sm">
+              {tableSummaries.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate text-[#6F675C]">{item.nama_layanan}</span>
+                  <span
+                    className={cn(
+                      'shrink-0 font-semibold tabular-nums',
+                      item.available > 0 ? 'text-[#0B7A3E]' : 'text-[#8A2C22]',
+                    )}
                   >
+                    {item.available > 0 ? `Tersisa ${item.available} / ${item.total}` : 'Penuh'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {/* Daftar antrean */}
+        {bookingsQuery.isPending ? (
+          <LoadingSkeleton variant="list" count={3} label="Memuat daftar antrean..." />
+        ) : bookingsQuery.isError ? (
+          <ErrorState
+            title="Gagal memuat antrean"
+            message={getFriendlyErrorMessage(bookingsQuery.error)}
+            onRetry={() => {
+              void bookingsQuery.refetch()
+            }}
+          />
+        ) : bookings.length === 0 ? (
+          <section
+            aria-label="Antrean kosong"
+            className="space-y-3 rounded-3xl border border-[#E4DCCF] bg-[#FFFCF7] p-5"
+          >
+            <div className="space-y-1">
+              <h2 className="text-[19px] font-bold tracking-tight text-[#1B241C]">
+                Belum ada antrean
+              </h2>
+              <p className="text-sm text-[#6F675C]">
+                {statusFilter === 'all'
+                  ? 'Tambah walk-in jika pelanggan datang langsung.'
+                  : 'Tidak ada antrean dengan status yang dipilih pada tanggal ini.'}
+              </p>
+            </div>
+            <div className="pt-1">
+              {statusFilter !== 'all' ? (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('all')}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E4DCCF] bg-[#FFFCF7] px-5 text-center text-sm font-semibold text-[#1B241C] outline-none hover:bg-[#FAF6EE] focus-visible:ring-2 focus-visible:ring-[#0B7A3E]"
+                >
+                  Tampilkan Semua Status
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setWalkInOpen(true)}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#123524] px-6 text-center text-sm font-semibold text-[#FFFCF7] transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#0B7A3E]"
+                >
+                  Tambah walk-in
+                </button>
+              )}
+            </div>
+          </section>
+        ) : (
+          <div className="space-y-3" aria-label="Daftar antrean">
+            {bookings.map((booking) => {
+              const waHref = buildWhatsAppConfirmationLink({
+                booking,
+                businessName: resolvedBusinessName,
+              })
+              const extraNode = (
+                <>
+                  {waHref ? (
                     <a
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Kirim WA ke ${booking.nama_pelanggan}`}
+                      className="inline-flex min-h-10 items-center justify-center px-1 text-center text-sm font-semibold text-[#0B7A3E] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#0B7A3E]"
                     >
-                      <MessageCircleIcon className="size-4" aria-hidden="true" />
                       Kirim WA
                     </a>
-                  </Button>
-                ) : null}
-                {renderBookingActions ? renderBookingActions(booking) : null}
-              </>
-            )
+                  ) : null}
+                  {renderBookingActions ? renderBookingActions(booking) : null}
+                </>
+              )
 
-            return (
-              <BookingQueueCard
-                key={booking.id}
-                booking={booking}
-                isTableCapacity={isTableCapacity}
-                isMutating={mutatingId === booking.id}
-                onTransition={(item, nextStatus) => {
-                  void handleTransition(item, nextStatus)
-                }}
-                onRequestCancel={(item) => setCancelTarget(item)}
-                extraActions={waHref || renderBookingActions ? extraNode : undefined}
-              />
-            )
-          })}
-        </div>
-      )}
+              return (
+                <BookingQueueCard
+                  key={booking.id}
+                  booking={booking}
+                  isTableCapacity={isTableCapacity}
+                  isMutating={mutatingId === booking.id}
+                  onTransition={(item, nextStatus) => {
+                    void handleTransition(item, nextStatus)
+                  }}
+                  onRequestCancel={(item) => setCancelTarget(item)}
+                  extraActions={waHref || renderBookingActions ? extraNode : undefined}
+                />
+              )
+            })}
+          </div>
+        )}
+      </div>
 
       <WalkInSheet
         open={walkInOpen}

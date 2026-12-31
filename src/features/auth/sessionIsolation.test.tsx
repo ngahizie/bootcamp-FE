@@ -151,7 +151,7 @@ describe('Isolasi sesi pelanggan & admin (#51)', () => {
     await user.type(screen.getByLabelText(/password/i), DEMO_ACCOUNTS.barber.password)
     await user.click(screen.getByRole('button', { name: /^masuk$/i }))
 
-    expect(await screen.findByRole('heading', { name: /antrean hari ini/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^antrean$/i })).toBeInTheDocument()
     await waitFor(() => {
       expect(queryClient.isFetching()).toBe(0)
     })

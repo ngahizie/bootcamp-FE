@@ -58,15 +58,24 @@ describe('AdminDashboardPage (/admin)', () => {
     expect(screen.getByText('Andi Pratama')).toBeInTheDocument()
     expect(screen.getByText('Deni Kurniawan')).toBeInTheDocument()
 
-    // Ringkasan sesuai seed hari ini (6 total: 3 menunggu, 1 sedang_dilayani, 1 selesai, 1 batal)
+    // Ringkasan satu baris sesuai seed hari ini (6 total: 3 menunggu, 1 sedang_dilayani, 1 selesai, 1 batal)
+    expect(screen.getByLabelText(/ringkasan antrean harian/i)).toHaveTextContent(
+      '6 antrean · 3 menunggu · 1 dilayani · 1 selesai',
+    )
     expect(screen.getByTestId('summary-total')).toHaveTextContent('6')
     expect(screen.getByTestId('summary-menunggu')).toHaveTextContent('3')
     expect(screen.getByTestId('summary-sedang_dilayani')).toHaveTextContent('1')
     expect(screen.getByTestId('summary-selesai')).toHaveTextContent('1')
 
-    // Pastikan badge sumber tampil
-    expect(screen.getAllByText('Online').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Walk-in').length).toBeGreaterThan(0)
+    // Pastikan penanda status Buka terpisah dari tombol Tutup toko & Tambah walk-in
+    const statusBadge = screen.getByTestId('store-status-badge')
+    expect(statusBadge.tagName).not.toBe('BUTTON')
+    expect(screen.getByRole('button', { name: /tutup toko/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /tambah walk-in/i })).toBeInTheDocument()
+
+    // Pastikan label sumber tampil
+    expect(screen.getAllByText(/Online/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Walk-in/).length).toBeGreaterThan(0)
 
     // Filter ke tab Menunggu
     await user.click(screen.getByRole('tab', { name: /menunggu/i }))
