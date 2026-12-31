@@ -87,6 +87,7 @@ export function BookingQueueCard({
 
   return (
     <article
+      data-slot="card"
       data-testid={`booking-card-${booking.id}`}
       className={cn(
         'rounded-3xl border border-[#E4DCCF] bg-[#FFFCF7] p-5 transition-opacity',
@@ -116,31 +117,37 @@ export function BookingQueueCard({
           {booking.nama_pelanggan}
         </h3>
 
-        {/* Tampilan HP: bertumpuk rapi seperti usulan */}
-        <div className="space-y-1 text-sm text-[#6F675C] md:hidden">
-          <p>
-            {sourceLabel}
-            {guestLabel ? ` · ${guestLabel}` : ''}
+        {/* Responsif satu DOM: bertumpuk di HP, satu baris ringkas di tablet & laptop */}
+        <div className="flex flex-col gap-1 text-sm text-[#6F675C] md:flex-row md:flex-wrap md:items-center md:gap-x-1.5 md:gap-y-0.5">
+          <div className="inline-flex items-center gap-1.5">
+            <span>{sourceLabel}</span>
+            {guestLabel ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{guestLabel}</span>
+              </>
+            ) : null}
+          </div>
+          <span aria-hidden="true" className="hidden md:inline">
+            ·
+          </span>
+          <p className="inline-flex flex-wrap items-center gap-1.5">
+            <span>{booking.service.nama_layanan}</span>
+            {!isTableCapacity ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{formatDurasi(booking.service.durasi_menit)}</span>
+              </>
+            ) : null}
           </p>
-          <p>
-            {booking.service.nama_layanan}
-            {!isTableCapacity ? ` · ${formatDurasi(booking.service.durasi_menit)}` : ''}
-          </p>
-          <PriceTag amount={booking.service.harga} className="text-sm font-bold text-[#0B7A3E]" />
-        </div>
-
-        {/* Tampilan tablet & laptop: satu baris ringkas */}
-        <p className="hidden text-sm text-[#6F675C] md:block">
-          <span>{sourceLabel}</span>
-          {guestLabel ? <span> · {guestLabel}</span> : null}
-          <span> · {booking.service.nama_layanan}</span>
-          {!isTableCapacity ? <span> · {formatDurasi(booking.service.durasi_menit)}</span> : null}
-          <span> · </span>
+          <span aria-hidden="true" className="hidden md:inline">
+            ·
+          </span>
           <PriceTag
             amount={booking.service.harga}
-            className="inline text-sm font-medium text-[#6F675C]"
+            className="text-sm font-bold text-[#0B7A3E] md:font-medium md:text-[#6F675C]"
           />
-        </p>
+        </div>
       </div>
 
       {remainingSeconds !== null ? (
