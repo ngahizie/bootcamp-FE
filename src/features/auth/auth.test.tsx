@@ -79,7 +79,7 @@ describe('Auth routing, guard, dan form login', () => {
     await user.click(screen.getByRole('button', { name: /^masuk$/i }))
 
     expect(
-      await screen.findByRole('heading', { name: /manajemen layanan/i }, { timeout: 4000 }),
+      await screen.findByRole('heading', { name: /^layanan$/i }, { timeout: 4000 }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('location-display')).toHaveTextContent('/admin/services')
 

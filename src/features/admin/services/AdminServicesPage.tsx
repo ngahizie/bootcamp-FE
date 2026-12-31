@@ -1,17 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import {
-  ArmchairIcon,
-  ClockIcon,
-  LayoutGridIcon,
-  PencilIcon,
-  PlusIcon,
-  UsersIcon,
-} from 'lucide-react'
+import { LayoutGridIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { getAdminBusiness, getFriendlyErrorMessage, queryKeys } from '@/api'
 import type { AdminService } from '@/api/types'
-import { EmptyState, ErrorState, LoadingSkeleton, PageHeader, PriceTag } from '@/components/shared'
+import { EmptyState, ErrorState, LoadingSkeleton, PriceTag } from '@/components/shared'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -99,25 +92,27 @@ export function AdminServicesPage() {
   const activeCount = services.filter((service) => service.is_active).length
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Manajemen Layanan"
-        description={
-          servicesQuery.isSuccess
-            ? `${activeCount} aktif dari ${services.length} total layanan`
-            : 'Tambah, ubah, atau nonaktifkan layanan usaha Anda.'
-        }
-        actions={
-          <Button
-            type="button"
-            onClick={openCreateDialog}
-            className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11"
-          >
-            <PlusIcon className="size-4" aria-hidden="true" />
-            Tambah Layanan
-          </Button>
-        }
-      />
+    <div className="siram-v4 space-y-5">
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[#1B241C] sm:text-3xl">
+            Layanan
+          </h1>
+          <p className="text-sm text-[#6F675C]">
+            {servicesQuery.isSuccess
+              ? `${activeCount} ${isTableCapacity ? 'meja' : 'layanan'} aktif`
+              : 'Tambah, ubah, atau nonaktifkan layanan usaha Anda.'}
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          onClick={openCreateDialog}
+          className="min-h-11 justify-center rounded-full bg-[#123524] px-6 text-center text-sm font-semibold text-white hover:bg-[#123524]/90"
+        >
+          Tambah layanan
+        </Button>
+      </div>
 
       {servicesQuery.isLoading ? (
         <LoadingSkeleton variant="list" count={4} label="Memuat daftar layanan..." />
@@ -138,10 +133,10 @@ export function AdminServicesPage() {
             <Button
               type="button"
               onClick={openCreateDialog}
-              className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 min-h-11"
+              className="min-h-11 justify-center rounded-full bg-[#123524] px-6 text-center text-sm font-semibold text-white hover:bg-[#123524]/90"
             >
               <PlusIcon className="size-4" aria-hidden="true" />
-              Tambah Layanan
+              Tambah layanan
             </Button>
           }
         />
@@ -152,78 +147,76 @@ export function AdminServicesPage() {
             return (
               <Card
                 key={service.id}
-                className={cn('gap-0 py-0', !service.is_active && 'bg-muted/30')}
+                className={cn(
+                  'gap-0 rounded-[20px] border border-[#E4DCCF] bg-[#FFFCF7] py-0 shadow-none',
+                  !service.is_active && 'bg-[#FAF6EE]',
+                )}
               >
-                <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <h2
                         className={cn(
-                          'text-foreground text-base font-semibold',
-                          !service.is_active && 'text-muted-foreground',
+                          'text-base leading-snug font-bold text-[#1B241C]',
+                          !service.is_active && 'text-[#6F675C]',
                         )}
                       >
                         {service.nama_layanan}
                       </h2>
-                      {!service.is_active ? (
-                        <Badge variant="secondary" className="text-xs">
-                          Nonaktif
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      <PriceTag
-                        amount={service.harga}
-                        className={service.is_active ? 'text-foreground' : 'text-muted-foreground'}
-                      />
-                      {isTableCapacity && typeof service.total_tables === 'number' ? (
-                        <>
-                          <span className="inline-flex items-center gap-1">
-                            <ArmchairIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                        <PriceTag
+                          amount={service.harga}
+                          className={cn(
+                            'font-bold',
+                            service.is_active ? 'text-[#0B7A3E]' : 'text-[#6F675C]',
+                          )}
+                        />
+                        {isTableCapacity && typeof service.total_tables === 'number' ? (
+                          <span className="text-[#6F675C] tabular-nums">
                             {service.total_tables} meja
+                            {typeof service.max_guests === 'number'
+                              ? ` · maks. ${service.max_guests} tamu`
+                              : ''}
                           </span>
-                          {typeof service.max_guests === 'number' ? (
-                            <span className="inline-flex items-center gap-1">
-                              <UsersIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                              Maks. {service.max_guests} tamu
-                            </span>
-                          ) : null}
-                        </>
-                      ) : (
-                        <span className="inline-flex items-center gap-1">
-                          <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                          {formatDurasi(service.durasi_menit)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        aria-label={`Status aktif ${service.nama_layanan}`}
-                        checked={service.is_active}
-                        disabled={isToggling}
-                        onCheckedChange={() => {
-                          void handleToggle(service)
-                        }}
-                      />
-                      <span className="text-muted-foreground text-xs">
-                        {service.is_active ? 'Aktif' : 'Nonaktif'}
-                      </span>
+                        ) : (
+                          <span className="text-[#6F675C] tabular-nums">
+                            {formatDurasi(service.durasi_menit)}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <Button
+                    <button
                       type="button"
-                      variant="outline"
-                      size="sm"
                       onClick={() => openEditDialog(service)}
                       aria-label={`Edit ${service.nama_layanan}`}
-                      className="min-h-11 gap-1.5"
+                      className="-my-2 inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-2 text-center text-sm font-semibold text-[#0B7A3E] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#0B7A3E]"
                     >
-                      <PencilIcon className="size-4" aria-hidden="true" />
                       Edit
-                    </Button>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-0.5">
+                    <Badge
+                      variant={service.is_active ? 'default' : 'secondary'}
+                      className={cn(
+                        'min-h-7 justify-center rounded-full px-4 text-center text-xs font-semibold',
+                        service.is_active
+                          ? 'border-0 bg-[#123524] text-white'
+                          : 'border border-[#E4DCCF] bg-[#EBE4D8] text-[#6F675C]',
+                      )}
+                    >
+                      {service.is_active ? 'Aktif' : 'Nonaktif'}
+                    </Badge>
+
+                    <Switch
+                      aria-label={`Status aktif ${service.nama_layanan}`}
+                      checked={service.is_active}
+                      disabled={isToggling}
+                      onCheckedChange={() => {
+                        void handleToggle(service)
+                      }}
+                    />
                   </div>
                 </CardContent>
               </Card>

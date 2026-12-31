@@ -54,12 +54,16 @@ describe('AdminServicesPage', () => {
     server.close()
   })
 
-  it('lists active and inactive services with Nonaktif badge', async () => {
+  it('lists active and inactive services with Aktif and Nonaktif badges', async () => {
     renderServicesPage()
 
     expect(await screen.findByText('Potong Rambut Reguler')).toBeInTheDocument()
+    expect(screen.getByText(/\d+ layanan aktif/i)).toBeInTheDocument()
     // Seed barber memiliki layanan nonaktif dengan badge "Nonaktif"
     expect(screen.getByText('Nonaktif', { selector: '[data-slot="badge"]' })).toBeInTheDocument()
+    expect(
+      screen.getAllByText('Aktif', { selector: '[data-slot="badge"]' }).length,
+    ).toBeGreaterThan(0)
   })
 
   it('creates a new service via dialog form', async () => {
@@ -67,7 +71,7 @@ describe('AdminServicesPage', () => {
     renderServicesPage()
 
     expect(await screen.findByText('Potong Rambut Reguler')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Tambah Layanan' }))
+    await user.click(screen.getByRole('button', { name: /tambah layanan/i }))
 
     await user.type(screen.getByLabelText('Nama Layanan'), 'Creambath Premium')
     const hargaInput = screen.getByLabelText('Harga (Rp)')
@@ -88,7 +92,7 @@ describe('AdminServicesPage', () => {
     renderServicesPage()
 
     expect(await screen.findByText('Potong Rambut Reguler')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Tambah Layanan' }))
+    await user.click(screen.getByRole('button', { name: /tambah layanan/i }))
 
     const durasiInput = screen.getByLabelText('Durasi (menit)')
     await user.clear(durasiInput)
@@ -161,5 +165,14 @@ describe('AdminServicesPage', () => {
 
     const afterPublic = await getBusinessBySlug('pangkas-rapi-studio')
     expect(afterPublic.services.some((s) => s.nama_layanan === 'Potong Rambut Reguler')).toBe(false)
+  })
+
+  it('displays total tables and max guests for table-capacity businesses', async () => {
+    await loginAdmin(DEMO_ACCOUNTS.cafe)
+    renderServicesPage()
+
+    expect(await screen.findByText('Reservasi Meja 2 Orang')).toBeInTheDocument()
+    expect(screen.getByText(/\d+ meja aktif/i)).toBeInTheDocument()
+    expect(screen.getByText(/10 meja · maks\. 2 tamu/i)).toBeInTheDocument()
   })
 })
