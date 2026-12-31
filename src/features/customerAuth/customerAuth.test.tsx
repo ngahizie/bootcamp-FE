@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { toast } from 'sonner'
 import { vi } from 'vitest'
 import * as api from '@/api'
 import {
@@ -144,8 +145,9 @@ describe('CustomerAuth', () => {
     })
   })
 
-  it('memvalidasi form registrasi, tanpa tombol Google dan tanpa kembali ke beranda, lalu mendaftarkan pelanggan baru', async () => {
+  it('memvalidasi form registrasi, tanpa tombol Google dan tanpa kembali ke beranda, lalu mengarahkan ke /login dengan pesan generik', async () => {
     const user = userEvent.setup()
+    const toastSuccessSpy = vi.spyOn(toast, 'success')
     vi.spyOn(api, 'registerCustomer').mockResolvedValue({
       customer: {
         id: 'cust-2',
@@ -175,14 +177,39 @@ describe('CustomerAuth', () => {
     await user.click(screen.getByRole('button', { name: /^daftar$/i }))
 
     await waitFor(() => {
-      expect(screen.getByTestId('location-display')).toHaveTextContent('/')
+      expect(screen.getByTestId('location-display')).toHaveTextContent('/login')
     })
+    expect(toastSuccessSpy).toHaveBeenCalledTimes(1)
+    expect(toastSuccessSpy).not.toHaveBeenCalledWith(expect.stringContaining('Siti Aminah'))
     expect(api.registerCustomer).toHaveBeenCalledWith({
       nama: 'Siti Aminah',
       email: 'siti@example.com',
       telepon: '081222333444',
       password: 'rahasia123',
     })
+  })
+
+  it('menampilkan error validasi BE 400 di form register tanpa pindah halaman', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api, 'registerCustomer').mockRejectedValue(
+      new api.ApiError({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'Format nomor telepon tidak valid.',
+      }),
+    )
+
+    renderCustomerAuthRoute('/register')
+
+    await user.type(screen.getByLabelText(/nama lengkap/i), 'Siti Aminah')
+    await user.type(screen.getByLabelText(/^email$/i), 'siti@example.com')
+    await user.type(screen.getByLabelText(/nomor telepon/i), '081222333444')
+    await user.type(screen.getByLabelText(/^password$/i), 'rahasia123')
+    await user.type(screen.getByLabelText(/ulangi password/i), 'rahasia123')
+    await user.click(screen.getByRole('button', { name: /^daftar$/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Format nomor telepon tidak valid.')
+    expect(screen.getByTestId('location-display')).toHaveTextContent('/register')
   })
 
   it('menampilkan error pada Google callback jika parameter error dikirim atau state tidak valid', async () => {
