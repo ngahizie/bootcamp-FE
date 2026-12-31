@@ -114,7 +114,7 @@ describe('Auth routing, guard, dan form login', () => {
 
     renderWithRouter(['/admin'])
 
-    expect(await screen.findByRole('heading', { name: /antrean hari ini/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^antrean$/i })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /keluar/i }))
 
@@ -201,7 +201,7 @@ describe('Auth routing, guard, dan form login', () => {
     )
 
     renderWithRouter(['/admin'])
-    expect(await screen.findByRole('heading', { name: /antrean hari ini/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^antrean$/i })).toBeInTheDocument()
 
     await expect(getAdminBookings()).rejects.toMatchObject({ status: 401 })
 
