@@ -220,7 +220,7 @@ describe('Isolasi sesi pelanggan & admin (#51)', () => {
     await user.click(screen.getByRole('button', { name: /^daftar$/i }))
 
     await waitFor(() => {
-      expect(screen.getByTestId('location-display')).toHaveTextContent(/^\/$/)
+      expect(screen.getByTestId('location-display')).toHaveTextContent('/login')
     })
   })
 
