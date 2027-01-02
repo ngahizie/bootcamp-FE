@@ -359,13 +359,13 @@ export function AdminDashboardPage({
           value={statusFilter}
           onValueChange={(value) => setStatusFilter(value as AdminBookingStatusFilter)}
         >
-          <div className="-mx-1 overflow-x-auto px-1 pb-0.5">
-            <TabsList className="inline-flex h-auto w-max justify-start gap-2 rounded-none bg-transparent p-0">
+          <div className="-mx-1 overflow-x-auto overflow-y-hidden px-1 py-1">
+            <TabsList className="inline-flex h-auto! w-max justify-start gap-2 rounded-none bg-transparent p-0">
               {STATUS_TABS.map((tab) => (
                 <TabsTrigger
                   key={tab.value}
                   value={tab.value}
-                  className="inline-flex min-h-10 flex-none items-center justify-center rounded-full border border-[#E4DCCF] bg-[#FFFCF7] px-4 py-1.5 text-center text-sm font-semibold whitespace-nowrap text-[#1B241C] shadow-none transition-colors focus-visible:ring-2 focus-visible:ring-[#0B7A3E] data-[state=active]:border-[#123524] data-[state=active]:bg-[#123524] data-[state=active]:text-[#FFFCF7] data-[state=active]:shadow-none"
+                  className="inline-flex h-auto min-h-10 flex-none items-center justify-center rounded-full border border-[#E4DCCF] bg-[#FFFCF7] px-4 py-1.5 text-center text-sm font-semibold whitespace-nowrap text-[#1B241C] shadow-none transition-colors focus-visible:ring-2 focus-visible:ring-[#0B7A3E] data-[state=active]:border-[#123524] data-[state=active]:bg-[#123524] data-[state=active]:text-[#FFFCF7] data-[state=active]:shadow-none"
                 >
                   {tab.label}
                 </TabsTrigger>
